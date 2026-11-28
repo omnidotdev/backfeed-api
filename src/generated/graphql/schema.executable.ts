@@ -128,7 +128,7 @@ const spec_postTag = {
     }
   },
   extensions: {
-    oid: "18833",
+    oid: "17145",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -210,7 +210,7 @@ const spec_postStatusChange = {
     }
   },
   extensions: {
-    oid: "18907",
+    oid: "17219",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -295,7 +295,7 @@ const spec_reaction = {
     }
   },
   extensions: {
-    oid: "18874",
+    oid: "17186",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -376,7 +376,7 @@ const spec_tag = {
     }
   },
   extensions: {
-    oid: "18842",
+    oid: "17154",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -449,7 +449,7 @@ const notificationPreferenceCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "18932",
+    oid: "17244",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -544,7 +544,7 @@ const spec_comment = {
     }
   },
   extensions: {
-    oid: "18441",
+    oid: "16753",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -644,7 +644,7 @@ const spec_user = {
     }
   },
   extensions: {
-    oid: "18531",
+    oid: "16843",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -752,7 +752,7 @@ const spec_projectStatusConfig = {
     }
   },
   extensions: {
-    oid: "18505",
+    oid: "16817",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -844,7 +844,7 @@ const spec_projectLink = {
     }
   },
   extensions: {
-    oid: "18691",
+    oid: "17003",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -959,7 +959,7 @@ const notificationCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "18982",
+    oid: "17294",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -980,7 +980,7 @@ const voteTypeCodec = enumCodec({
   values: ["up", "down"],
   description: undefined,
   extensions: {
-    oid: "18424",
+    oid: "16736",
     pg: {
       serviceName: "main",
       schemaName: "public",
@@ -1071,7 +1071,7 @@ const spec_vote = {
     }
   },
   extensions: {
-    oid: "18547",
+    oid: "16859",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1191,7 +1191,7 @@ const spec_postReference = {
     }
   },
   extensions: {
-    oid: "18961",
+    oid: "17273",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1298,7 +1298,7 @@ const wardenSyncQueueCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "18717",
+    oid: "17029",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1413,7 +1413,7 @@ const spec_signalCluster = {
     }
   },
   extensions: {
-    oid: "18786",
+    oid: "17098",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1554,7 +1554,7 @@ const spec_attachment = {
     }
   },
   extensions: {
-    oid: "18764",
+    oid: "17076",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1691,7 +1691,7 @@ const spec_statusTemplate = {
     }
   },
   extensions: {
-    oid: "18518",
+    oid: "16830",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1865,7 +1865,7 @@ const spec_signal = {
     }
   },
   extensions: {
-    oid: "18730",
+    oid: "17042",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2056,7 +2056,7 @@ const spec_post = {
     }
   },
   extensions: {
-    oid: "18472",
+    oid: "16784",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2222,7 +2222,7 @@ const spec_project = {
     }
   },
   extensions: {
-    oid: "18483",
+    oid: "16795",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -5703,9 +5703,10 @@ function oldPlan23(_, args) {
 }
 const planWrapper19 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "project"]),
+    $patch = constant(null),
     $observer = context().get("observer"),
     $db = context().get("db");
-  sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
     if (!observer) throw Error("Unauthorized");
     let organizationId;
     organizationId = input.organizationId;
@@ -6911,9 +6912,10 @@ const oldPlan47 = (_$root, args) => {
 };
 const planWrapper45 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "rowId"]),
+    $patch = fieldArgs.getRaw(["input", "patch"]),
     $observer = context().get("observer"),
     $db = context().get("db");
-  sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
     if (!observer) throw Error("Unauthorized");
     let organizationId;
     {
@@ -6926,6 +6928,8 @@ const planWrapper45 = (plan, _, fieldArgs) => {
       });
       if (!project) throw Error("Project not found");
       organizationId = project.organizationId;
+      const nextOrganizationId = patch?.organizationId;
+      if (nextOrganizationId !== void 0 && nextOrganizationId !== organizationId) throw Error("Projects cannot be moved to another workspace");
     }
     if (!(await checkPermission(observer.identityProviderId, "organization", organizationId, "admin"))) throw Error("Insufficient permissions");
   });
@@ -7879,9 +7883,10 @@ const oldPlan73 = (_$root, args) => {
 };
 const planWrapper70 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "rowId"]),
+    $patch = constant(null),
     $observer = context().get("observer"),
     $db = context().get("db");
-  sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
     if (!observer) throw Error("Unauthorized");
     let organizationId;
     {
@@ -7894,6 +7899,7 @@ const planWrapper70 = (plan, _, fieldArgs) => {
       });
       if (!project) throw Error("Project not found");
       organizationId = project.organizationId;
+      const nextOrganizationId = patch?.organizationId;
     }
     if (!(await checkPermission(observer.identityProviderId, "organization", organizationId, "admin"))) throw Error("Insufficient permissions");
   });
