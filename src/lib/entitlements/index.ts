@@ -10,7 +10,10 @@
 import { isWithinLimit as checkLimit } from "@omnidotdev/providers";
 import { billing } from "lib/providers";
 
-import type { EntitlementsResponse } from "@omnidotdev/providers";
+import type {
+  EntitlementValue,
+  EntitlementsResponse,
+} from "@omnidotdev/providers";
 
 /** Backfeed app ID for entitlements */
 const APP_ID = "backfeed";
@@ -36,6 +39,17 @@ const DEFAULT_LIMITS: Record<string, Record<string, number>> = {
 
 /** Tier type */
 type Tier = "free" | "pro" | "team" | "enterprise";
+
+const TIERS: readonly string[] = ["free", "pro", "team", "enterprise"];
+
+const isTier = (value: string): value is Tier => TIERS.includes(value);
+
+/**
+ * Read a `tier` entitlement value. Aether sends the tier as a JSON string;
+ * anything else (absent, a number, a boolean, an unknown name) is the free tier
+ */
+export const tierFromValue = (value: EntitlementValue | undefined): Tier =>
+  typeof value === "string" && isTier(value) ? value : "free";
 
 /** @knipignore Used by plugins */
 export class EntitlementsUnavailableError extends Error {
@@ -111,7 +125,7 @@ export async function getOrganizationTier(
     (e) => e.featureKey === `${APP_ID}:tier` || e.featureKey === "tier",
   );
 
-  return (tierEntitlement?.value as Tier) ?? "free";
+  return tierFromValue(tierEntitlement?.value);
 }
 
 /**
