@@ -61,6 +61,20 @@ describe("parseEmbeddingResponse", () => {
     expect(() => parseEmbeddingResponse({ data: [] })).toThrow();
     expect(() => parseEmbeddingResponse({})).toThrow();
   });
+
+  test("throws on a vector holding anything but finite numbers", () => {
+    for (const bad of [null, "0.1", Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() =>
+        parseEmbeddingResponse({ data: [{ embedding: [0.1, bad, 0.3] }] }),
+      ).toThrow(/non-numeric/);
+    }
+  });
+
+  test("throws on a zero vector (no direction to compare or cluster)", () => {
+    expect(() =>
+      parseEmbeddingResponse({ data: [{ embedding: [0, 0, 0] }] }),
+    ).toThrow(/zero vector/);
+  });
 });
 
 describe("noopEmbeddingProvider", () => {
@@ -221,5 +235,40 @@ describe("createEmbeddingProvider", () => {
     expect(
       await provider.embed("hi", { organizationId: ORG, actorId: ACTOR }),
     ).toBeNull();
+  });
+  test("blank text is never sent to the gateway", async () => {
+    const provisioner = fakeProvisioner();
+    const gateway = fakeFetch();
+    const provider = createEmbeddingProvider({
+      gatewayUrl: "https://gw",
+      provisioner,
+      fetchImpl: gateway.impl,
+      log: quietLog,
+    });
+
+    for (const text of ["", "   ", "\n\t"]) {
+      expect(
+        await provider.embed(text, { organizationId: ORG, actorId: ACTOR }),
+      ).toBeNull();
+    }
+    expect(provisioner.calls).toHaveLength(0);
+    expect(gateway.requests).toHaveLength(0);
+  });
+
+  test("a malformed or zero vector degrades to lexical rather than being stored", async () => {
+    const zero = Array.from({ length: EMBEDDING_DIMENSIONS }, () => 0);
+    const garbled = [...vector.slice(1), "x"];
+    for (const embedding of [zero, garbled]) {
+      const provider = createEmbeddingProvider({
+        gatewayUrl: "https://gw",
+        provisioner: fakeProvisioner(),
+        fetchImpl: fakeFetch(200, { data: [{ embedding }] }).impl,
+        log: quietLog,
+      });
+
+      expect(
+        await provider.embed("hi", { organizationId: ORG, actorId: ACTOR }),
+      ).toBeNull();
+    }
   });
 });
