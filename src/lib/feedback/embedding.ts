@@ -14,7 +14,8 @@
  *   degrades to `null` (lexical), and a 402 is never retried.
  *
  * Background work with no acting user (inbound email) has no one to mint a key
- * for, so it stays lexical.
+ * for, so it stays lexical. Blank text is never embedded, and a malformed or
+ * zero vector degrades to `null` rather than being stored.
  */
 
 import { synapseProvisioner } from "lib/ai/synapse";
@@ -86,7 +87,10 @@ export const foldIntoCentroid = (
 
 /**
  * Extract the embedding vector from an OpenAI-compatible `/embeddings` response
- * (`{ data: [{ embedding: number[] }] }`). Throws on a malformed payload.
+ * (`{ data: [{ embedding: number[] }] }`). Throws on a malformed payload,
+ * including a vector holding anything but finite numbers or one with no
+ * magnitude, so an unusable vector is never stored or folded into a cluster
+ * centroid.
  */
 export const parseEmbeddingResponse = (payload: unknown): number[] => {
   const embedding = (
@@ -95,6 +99,12 @@ export const parseEmbeddingResponse = (payload: unknown): number[] => {
 
   if (!Array.isArray(embedding) || embedding.length === 0) {
     throw new Error("Malformed embedding response: missing data[0].embedding");
+  }
+  if (!embedding.every((v) => typeof v === "number" && Number.isFinite(v))) {
+    throw new Error("Malformed embedding response: non-numeric values");
+  }
+  if (!embedding.some((v) => v !== 0)) {
+    throw new Error("Malformed embedding response: zero vector");
   }
   return embedding as number[];
 };
@@ -129,6 +139,9 @@ export const createEmbeddingProvider = (config: {
   return {
     embed: async (text, scope) => {
       if (!scope.actorId) return null;
+      // Blank text has nothing to compare, so skip the call rather than spend
+      // the workspace's allowance on a meaningless vector
+      if (!text.trim()) return null;
 
       try {
         const apiKey = await provisioner.resolveKey(scope.actorId, undefined, {
