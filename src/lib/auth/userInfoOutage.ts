@@ -8,7 +8,8 @@
  * provider cannot answer (a 5xx or 429 from userinfo, a timeout or a network
  * error), a token's last verified claims are served for up to
  * `OUTAGE_GRACE_MS` after they were verified. A refused token (401, 403, a
- * failed JWT check) or any unrecognized error is never served from the cache
+ * failed JWT check) or any unrecognized error is never served from the cache,
+ * and its cached claims are dropped, so a later outage cannot bring them back
  */
 
 /** How long after a token was last verified its claims may be served while the identity provider cannot answer */
@@ -23,6 +24,7 @@ const NETWORK_ERROR_CODES = new Set([
   "EAI_AGAIN",
   "EPIPE",
   "ConnectionRefused",
+  "FailedToOpenSocket",
   "ConnectionClosed",
   "UND_ERR_SOCKET",
   "UND_ERR_CONNECT_TIMEOUT",
@@ -68,6 +70,10 @@ interface ClaimsQueryClient {
   getQueryState(
     queryKey: readonly unknown[],
   ): { data?: unknown; dataUpdatedAt: number } | undefined;
+  removeQueries(filters: {
+    queryKey: readonly unknown[];
+    exact: boolean;
+  }): void;
 }
 
 /** A cached claims lookup */
@@ -91,12 +97,18 @@ const fetchWithOutageGrace = async <TData>(
   try {
     return await queryClient.fetchQuery(query);
   } catch (err) {
+    if (!isIdentityProviderUnavailable(err)) {
+      // The token was refused (or the failure is unrecognized): forget its
+      // claims, so a later outage never serves them again
+      queryClient.removeQueries({ queryKey: query.queryKey, exact: true });
+      throw err;
+    }
+
     const state = queryClient.getQueryState(query.queryKey);
 
     if (
       state?.data !== undefined &&
-      Date.now() - state.dataUpdatedAt <= OUTAGE_GRACE_MS &&
-      isIdentityProviderUnavailable(err)
+      Date.now() - state.dataUpdatedAt <= OUTAGE_GRACE_MS
     ) {
       console.warn(
         "[auth] Identity provider unavailable, serving the token's last verified claims",

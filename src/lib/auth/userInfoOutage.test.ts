@@ -104,6 +104,28 @@ describe("fetchWithOutageGrace", () => {
     ).rejects.toThrow("401");
   });
 
+  it("never serves a refused token's claims in a later outage", async () => {
+    const queryClient = verifiedClient(60_000);
+
+    await expect(
+      fetchWithOutageGrace(
+        queryClient,
+        lookup(async () => {
+          throw new Error("Userinfo request failed: 401");
+        }),
+      ),
+    ).rejects.toThrow("401");
+
+    await expect(
+      fetchWithOutageGrace(
+        queryClient,
+        lookup(async () => {
+          throw new Error("Userinfo request failed: 503");
+        }),
+      ),
+    ).rejects.toThrow("503");
+  });
+
   it("stops serving cached claims once they are past the grace window", async () => {
     const queryClient = verifiedClient(6 * 60_000);
 
