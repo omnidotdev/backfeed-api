@@ -7,7 +7,6 @@ import { useParserCache } from "@envelop/parser-cache";
 import { useValidationCache } from "@envelop/validation-cache";
 import { useDisableIntrospection } from "@graphql-yoga/plugin-disable-introspection";
 import { Elysia } from "elysia";
-import { rateLimit } from "elysia-rate-limit";
 import { schema } from "generated/graphql/schema.executable";
 import { useGrafast, useMoreDetailedErrors } from "grafast/envelop";
 import { startWardenSyncPoller, stopWardenSyncPoller } from "lib/authz";
@@ -36,6 +35,7 @@ import idpWebhook from "lib/idp/webhooks";
 import attachmentServeRoutes from "lib/media/serve.route";
 import attachmentUploadRoutes from "lib/media/upload.route";
 import { maintenanceMiddleware } from "lib/middleware/maintenance";
+import { createRateLimit } from "lib/middleware/rateLimit";
 import {
   SEARCH_RECONCILE_INTERVAL_MS,
   initializeSearchIndexes,
@@ -116,12 +116,7 @@ async function startServer(): Promise<void> {
     })
     .get("/health", () => ({ status: "ok", commit }))
     .use(maintenanceMiddleware)
-    .use(
-      rateLimit({
-        max: 100,
-        duration: 60_000,
-      }),
-    )
+    .use(createRateLimit())
     .use(
       cors({
         origin: CORS_ALLOWED_ORIGINS!.split(","),
