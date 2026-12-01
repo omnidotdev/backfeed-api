@@ -161,10 +161,10 @@ const entitlementsWebhook = new Elysia({ prefix: "/webhooks" }).post(
       } else if (!change.productId || change.productId === APP_ID) {
         // Another product's entitlements leave Backfeed limits untouched, so
         // only a Backfeed (or unnamed) product drops the cache
-        const dropped = invalidateEntitlements(change);
+        const { entities, cleared } = invalidateEntitlements(change);
 
         console.log(
-          `Entitlement ${change.eventType} dropped the cached limits of ${dropped.length} workspace(s)`,
+          `Entitlement ${change.eventType} cleared ${cleared} cached limit entries for ${entities.length} workspace(s)`,
         );
       }
 

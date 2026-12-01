@@ -1,4 +1,12 @@
-import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import {
+  afterAll,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  spyOn,
+  test,
+} from "bun:test";
 import { createHmac } from "node:crypto";
 
 import { createBillingProvider } from "@omnidotdev/providers/billing";
@@ -261,6 +269,44 @@ describe("entitlement events invalidate cached plan limits", () => {
     await entitlements.getOrganizationTier(ORG_A);
     await entitlements.getOrganizationTier(ORG_B);
     expect(fetches).toMatchObject({ [ORG_A]: 0, [ORG_B]: 1 });
+  });
+});
+
+describe("the cleared-entries log line", () => {
+  /** Capture what the handler logs while sending */
+  const logged = async (send: () => Promise<unknown>) => {
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await send();
+      return log.mock.calls
+        .map((args) => args.map(String).join(" "))
+        .filter((line) => line.startsWith("Entitlement "));
+    } finally {
+      log.mockRestore();
+    }
+  };
+
+  test("counts the live cached entries a change removed", async () => {
+    expect(
+      await logged(() => send(envelope({ billingAccountId: ACCOUNT_A }))),
+    ).toEqual([
+      "Entitlement entitlement.updated cleared 1 cached limit entries for 1 workspace(s)",
+    ]);
+
+    // The entry is gone, so a repeat clears nothing
+    expect(
+      await logged(() => send(envelope({ billingAccountId: ACCOUNT_A }))),
+    ).toEqual([
+      "Entitlement entitlement.updated cleared 0 cached limit entries for 1 workspace(s)",
+    ]);
+  });
+
+  test("an account never read here clears nothing", async () => {
+    expect(
+      await logged(() => send(envelope({ billingAccountId: "never-read" }))),
+    ).toEqual([
+      "Entitlement entitlement.updated cleared 0 cached limit entries for 0 workspace(s)",
+    ]);
   });
 });
 

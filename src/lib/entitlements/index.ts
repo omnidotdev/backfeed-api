@@ -8,7 +8,7 @@
  */
 
 import { isWithinLimit as checkLimit } from "@omnidotdev/providers";
-import { billing } from "lib/providers";
+import { ENTITLEMENTS_CACHE_TTL_MS, billing } from "lib/providers";
 
 import type {
   EntitlementValue,
@@ -40,14 +40,45 @@ const entityKey = (entity: BillingEntity) =>
   `${entity.entityType}:${entity.entityId}`;
 
 /**
+ * Entitlement answers the billing provider currently caches, mirrored per cache
+ * key (`<entityType>:<entityId>:<productId>`), so a clear can count the live
+ * entries it removed when the installed provider returns no count. A fresh
+ * fetch returns a new object while a cache hit returns the cached one, so a
+ * new object marks a new cache entry
+ */
+const cachedAnswers = new Map<
+  string,
+  { answer: EntitlementsResponse; expiresAt: number }
+>();
+
+/**
  * Remember which billing account an entity's entitlements came from, so an
- * entitlement event naming that account can drop the entity's cache
+ * entitlement event naming that account can drop the entity's cache, and
+ * mirror the provider's cache entry for the answer
  */
 function recordBillingAccount(
   entity: BillingEntity,
   entitlements: EntitlementsResponse | null,
 ): void {
-  const billingAccountId = entitlements?.billingAccountId;
+  // A missing account or an outage is never cached
+  if (!entitlements) return;
+
+  const answerKey = `${entityKey(entity)}:${APP_ID}`;
+
+  if (cachedAnswers.get(answerKey)?.answer !== entitlements) {
+    cachedAnswers.delete(answerKey);
+    cachedAnswers.set(answerKey, {
+      answer: entitlements,
+      expiresAt: Date.now() + ENTITLEMENTS_CACHE_TTL_MS,
+    });
+
+    if (cachedAnswers.size > MAX_BILLING_ACCOUNTS) {
+      const oldest = cachedAnswers.keys().next().value;
+      if (oldest !== undefined) cachedAnswers.delete(oldest);
+    }
+  }
+
+  const billingAccountId = entitlements.billingAccountId;
   if (!billingAccountId) return;
 
   const entities = entitiesByBillingAccount.get(billingAccountId) ?? new Map();
@@ -186,11 +217,35 @@ export async function getOrganizationTier(
 }
 
 /**
+ * Drop an entity's cached entitlements.
+ * @returns How many live cached entries were removed.
+ */
+function clearCachedEntitlements(entity: BillingEntity): number {
+  const prefix = `${entityKey(entity)}:`;
+  const now = Date.now();
+  let mirrored = 0;
+
+  for (const [key, { expiresAt }] of cachedAnswers) {
+    if (!key.startsWith(prefix)) continue;
+    if (now <= expiresAt) mirrored++;
+    cachedAnswers.delete(key);
+  }
+
+  const removed: unknown = billing?.invalidateCache?.(
+    entity.entityType,
+    entity.entityId,
+  );
+
+  // A provider that predates the count returns nothing, so the mirror stands in
+  return typeof removed === "number" ? removed : mirrored;
+}
+
+/**
  * Drop the cached entitlements of the workspaces an entitlement change names:
  * the entity itself, and every entity read under its billing account, so the
  * next limit check refetches them from Aether. An account never read here has
  * nothing cached to drop.
- * @returns The entities whose cache was dropped.
+ * @returns The entities dropped, and how many live cached entries that removed.
  */
 export function invalidateEntitlements({
   entity,
@@ -198,7 +253,7 @@ export function invalidateEntitlements({
 }: {
   entity?: BillingEntity;
   billingAccountId?: string;
-}): BillingEntity[] {
+}): { entities: BillingEntity[]; cleared: number } {
   const dropped = new Map<string, BillingEntity>();
 
   if (entity) dropped.set(entityKey(entity), entity);
@@ -209,8 +264,9 @@ export function invalidateEntitlements({
     ) ?? [])
       dropped.set(key, billed);
 
-  for (const { entityType, entityId } of dropped.values())
-    billing?.invalidateCache?.(entityType, entityId);
+  let cleared = 0;
+  for (const billed of dropped.values())
+    cleared += clearCachedEntitlements(billed);
 
-  return [...dropped.values()];
+  return { entities: [...dropped.values()], cleared };
 }
