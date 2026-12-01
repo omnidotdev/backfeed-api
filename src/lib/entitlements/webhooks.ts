@@ -55,25 +55,25 @@ const entitlementsWebhook = new Elysia({ prefix: "/webhooks" }).post(
       return { received: true };
     }
 
+    // Fail closed: without a configured secret the caller cannot be
+    // authenticated, so reject rather than process an unverified webhook
+    if (!BILLING_WEBHOOK_SECRET) {
+      console.warn(
+        "BILLING_WEBHOOK_SECRET not set, rejecting unverifiable webhook",
+      );
+      set.status = 503;
+      return { error: "Webhook secret not configured" };
+    }
+
+    // Checked before the body is read, so an unsigned request costs nothing
     const signature = headers["x-billing-signature"];
+    if (!signature) {
+      set.status = 401;
+      return { error: "Missing signature" };
+    }
 
     try {
       const rawBody = await request.text();
-
-      // Fail closed: without a configured secret the caller cannot be
-      // authenticated, so reject rather than process an unverified webhook
-      if (!BILLING_WEBHOOK_SECRET) {
-        console.warn(
-          "BILLING_WEBHOOK_SECRET not set, rejecting unverifiable webhook",
-        );
-        set.status = 503;
-        return { error: "Webhook secret not configured" };
-      }
-
-      if (!signature) {
-        set.status = 401;
-        return { error: "Missing signature" };
-      }
 
       if (!verifySignature(rawBody, signature, BILLING_WEBHOOK_SECRET)) {
         set.status = 401;

@@ -36,7 +36,17 @@ const createApp = () =>
     .use(entitlementsWebhook)
     .post("/graphql", () => ({ data: null }));
 
-const delivery = (signed = true) => {
+/**
+ * An entitlement delivery: signed with the webhook secret (or forged, or with
+ * no signature at all), declaring its real length unless told otherwise
+ */
+const delivery = ({
+  signature = "valid",
+  contentLength = "actual",
+}: {
+  signature?: "valid" | "forged" | "none";
+  contentLength?: "actual" | "none" | number;
+} = {}) => {
   const body = JSON.stringify({
     eventType: "entitlement.updated",
     entityType: "organization",
@@ -47,16 +57,26 @@ const delivery = (signed = true) => {
     version: 1,
     timestamp: new Date().toISOString(),
   });
-  const signature = createHmac("sha256", signed ? SECRET : "forged")
-    .update(body)
-    .digest("hex");
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+  };
+  if (signature !== "none") {
+    headers["x-billing-signature"] = createHmac(
+      "sha256",
+      signature === "valid" ? SECRET : "forged",
+    )
+      .update(body)
+      .digest("hex");
+  }
+  if (contentLength !== "none") {
+    headers["content-length"] = String(
+      contentLength === "actual" ? body.length : contentLength,
+    );
+  }
 
   return new Request("http://localhost/webhooks/entitlements", {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-billing-signature": signature,
-    },
+    headers,
     body,
   });
 };
@@ -90,11 +110,65 @@ describe("per-IP rate limit", () => {
     expect((await app.handle(graphql())).status).toBe(200);
   });
 
-  it("still rejects an unsigned delivery, limit or not", async () => {
+  it("rejects a forged delivery, throttled or not", async () => {
     const app = createApp();
 
     for (let i = 0; i < MAX * 2; i++) {
-      expect((await app.handle(delivery(false))).status).toBe(401);
+      expect((await app.handle(delivery({ signature: "forged" }))).status).toBe(
+        401,
+      );
     }
+  });
+
+  it("still counts a delivery that carries no signature", async () => {
+    const app = createApp();
+
+    for (let i = 0; i < MAX; i++) {
+      expect((await app.handle(delivery({ signature: "none" }))).status).toBe(
+        401,
+      );
+    }
+    expect((await app.handle(delivery({ signature: "none" }))).status).toBe(
+      429,
+    );
+  });
+
+  it("still counts a signed delivery whose body is large or undeclared", async () => {
+    for (const contentLength of [64 * 1024 + 1, "none"] as const) {
+      const app = createApp();
+
+      for (let i = 0; i < MAX; i++) {
+        expect((await app.handle(delivery({ contentLength }))).status).toBe(
+          200,
+        );
+      }
+      expect((await app.handle(delivery({ contentLength }))).status).toBe(429);
+    }
+  });
+
+  it("refuses an unsigned delivery without reading its body", async () => {
+    const app = createApp();
+    let read = false;
+    // No high-water mark, so the stream is only pulled when someone reads it
+    const body = new ReadableStream(
+      {
+        pull() {
+          read = true;
+          throw new Error("the body was read");
+        },
+      },
+      { highWaterMark: 0 },
+    );
+
+    const res = await app.handle(
+      new Request("http://localhost/webhooks/entitlements", {
+        method: "POST",
+        headers: { "content-length": "10" },
+        body,
+      }),
+    );
+
+    expect(res.status).toBe(401);
+    expect(read).toBe(false);
   });
 });
