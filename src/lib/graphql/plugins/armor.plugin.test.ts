@@ -89,10 +89,23 @@ describe("armor limits", () => {
     expect(errorsFor(query)).toEqual([]);
   });
 
-  it("still rejects a query whose real cost is over the limit", () => {
-    const errors = errorsFor("{ node { children(first: 500) { a b c } } }");
+  it("still rejects a query whose real cost is over the limit", async () => {
+    // cost is priced at execution, where variables are known, so run it
+    const { default: armorPlugin } = await import("./armor.plugin");
+    const yoga = createYoga({ schema, plugins: armorPlugin });
+    const response = await yoga.fetch("http://localhost/graphql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query:
+          "{ node { children(first: 100) { a b c children(first: 100) { a b c children(first: 100) { a b c } } } } }",
+      }),
+    });
+    const body = (await response.json()) as {
+      errors?: { message: string }[];
+    };
 
-    expect(errors.some((m) => m.includes("Query Cost limit"))).toBe(true);
+    expect(body.errors?.[0]?.message).toContain("Query Cost limit");
   });
 
   it("still rejects a query whose real depth is over the limit", () => {
@@ -115,14 +128,16 @@ describe("armor rejections over HTTP", () => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        query: "{ node { children(first: 500) { a b c } } }",
+        query:
+          "{ node { children(first: 100) { a b c children(first: 100) { a b c children(first: 100) { a b c } } } } }",
       }),
     });
     const body = (await response.json()) as {
       errors?: { message: string }[];
     };
 
-    expect(response.status).toBe(200);
+    // a client error, so clients do not retry it
+    expect(response.status).toBe(400);
     expect(body.errors?.[0]?.message).toContain("Query Cost limit");
   });
 });
