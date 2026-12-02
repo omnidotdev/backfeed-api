@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 
 import { buildSchema, parse, validate } from "graphql";
+import { createYoga } from "graphql-yoga";
 
 import type { ValidationRule } from "graphql";
 
@@ -100,5 +101,28 @@ describe("armor limits", () => {
     );
 
     expect(errors.some((m) => m.includes("Query depth limit"))).toBe(true);
+  });
+});
+
+describe("armor rejections over HTTP", () => {
+  it("reach the client as the readable limit error, not a masked 500", async () => {
+    // armor throws a GraphQLError, which the server only passes through when
+    // it comes from the server's own graphql copy
+    const { default: armorPlugin } = await import("./armor.plugin");
+    const yoga = createYoga({ schema, plugins: armorPlugin });
+
+    const response = await yoga.fetch("http://localhost/graphql", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query: "{ node { children(first: 500) { a b c } } }",
+      }),
+    });
+    const body = (await response.json()) as {
+      errors?: { message: string }[];
+    };
+
+    expect(response.status).toBe(200);
+    expect(body.errors?.[0]?.message).toContain("Query Cost limit");
   });
 });
