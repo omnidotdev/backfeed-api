@@ -9,6 +9,7 @@ import { useDisableIntrospection } from "@graphql-yoga/plugin-disable-introspect
 import { Elysia } from "elysia";
 import { schema } from "generated/graphql/schema.executable";
 import { useGrafast, useMoreDetailedErrors } from "grafast/envelop";
+import { createAccountExportRoutes } from "lib/accountExport/accountExport.route";
 import { startWardenSyncPoller, stopWardenSyncPoller } from "lib/authz";
 import {
   startWardenReconciler,
@@ -20,9 +21,11 @@ import {
   AUTHZ_API_URL,
   CORS_ALLOWED_ORIGINS,
   PORT,
+  accountExportServiceKey,
   isDevEnv,
   isProdEnv,
 } from "lib/config/env.config";
+import { dbPool } from "lib/db/db";
 import entitlementsWebhook from "lib/entitlements/webhooks";
 import emailWebhook from "lib/feedback/email.webhook";
 import createGraphqlContext from "lib/graphql/createGraphqlContext";
@@ -124,6 +127,13 @@ async function startServer(): Promise<void> {
       }),
     )
     .use(authzRoutes)
+    // "Download your data": Gatekeeper's service key only, never a user token
+    .use(
+      createAccountExportRoutes({
+        serviceKey: accountExportServiceKey,
+        db: dbPool,
+      }),
+    )
     .use(entitlementsWebhook)
     .use(idpWebhook)
     .use(emailWebhook)
