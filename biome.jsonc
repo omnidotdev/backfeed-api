@@ -31,7 +31,7 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**", "!!src/generated", "!LICENSE.md"]
+    "includes": ["**", "!!src/generated", "!**/*.md"]
   },
   "formatter": {
     "indentStyle": "space",
