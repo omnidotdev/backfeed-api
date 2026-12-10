@@ -8,7 +8,9 @@
  */
 
 import { desc, eq } from "drizzle-orm";
+import appConfig from "lib/config/app.config";
 import { postStatusChanges, posts } from "lib/db/schema";
+import { getOrgSlug } from "lib/idp/orgSlug";
 import { getStatusChangeRecipients } from "lib/notifications/recipients";
 
 import type { NotificationProvider } from "@omnidotdev/providers";
@@ -22,24 +24,71 @@ interface StatusChangeEmail {
   title: string;
   statusName: string;
   note: string | null;
+  /** Link to the post, or null when it cannot be built */
+  postUrl?: string | null;
+  /** Link to the recipient's notification settings, or null */
+  settingsUrl?: string | null;
 }
 
-/** Build the subject + plain-text body for a status-change email. */
+/**
+ * Build the subject + plain-text body for a status-change email. The body is
+ * the text part as sent, so every link is written out in full
+ */
 export const buildStatusChangeEmail = ({
   key,
   title,
   statusName,
   note,
+  postUrl,
+  settingsUrl,
 }: StatusChangeEmail): { subject: string; body: string } => {
   const subject = `${key} is now ${statusName}: ${title}`;
   const lines = [
     `"${title}" (${key}) moved to ${statusName}.`,
     ...(note ? ["", note] : []),
+    ...(postUrl ? ["", `View it: ${postUrl}`] : []),
     "",
     "You're getting this because you reported or upvoted this feedback.",
+    ...(settingsUrl
+      ? [
+          `To stop these emails, turn off status updates in your account settings: ${settingsUrl}`,
+        ]
+      : []),
   ];
   return { subject, body: lines.join("\n") };
 };
+
+/** The app's public origin, without a trailing slash */
+const appBaseUrl = appConfig.url.replace(/\/+$/, "");
+
+/**
+ * Deep link to a post, mirroring the app route
+ * `/@{workspaceSlug}/{projectSlug}/{PREFIX}-{number}` (a project without a
+ * prefix takes the bare number). Null without a workspace slug
+ */
+export const buildPostUrl = ({
+  workspaceSlug,
+  projectSlug,
+  prefix,
+  number,
+}: {
+  workspaceSlug: string | null;
+  projectSlug: string;
+  prefix: string | null;
+  number: number;
+}): string | null => {
+  if (!workspaceSlug) return null;
+
+  const key = prefix
+    ? `${encodeURIComponent(prefix)}-${number}`
+    : String(number);
+
+  return `${appBaseUrl}/@${encodeURIComponent(workspaceSlug)}/${encodeURIComponent(projectSlug)}/${key}`;
+};
+
+/** The recipient's account settings, where status-update emails turn off */
+export const buildSettingsUrl = (identityProviderId: string): string =>
+  `${appBaseUrl}/profile/${encodeURIComponent(identityProviderId)}/account`;
 
 /**
  * Notify a post's stakeholders that its status changed. Resolves recipients,
@@ -51,12 +100,15 @@ export const notifyStatusChange = async (
   notifications: NotificationProvider,
   postId: string,
   actorId: string | null,
+  resolveWorkspaceSlug: (
+    organizationId: string,
+  ) => Promise<string | null> = getOrgSlug,
 ): Promise<number> => {
   const post = await db.query.posts.findFirst({
     where: eq(posts.id, postId),
     columns: { title: true, number: true },
     with: {
-      project: { columns: { prefix: true } },
+      project: { columns: { prefix: true, slug: true, organizationId: true } },
       statusTemplate: { columns: { displayName: true } },
     },
   });
@@ -77,22 +129,40 @@ export const notifyStatusChange = async (
     ? `${post.project.prefix}-${post.number}`
     : `#${post.number}`;
 
-  const { subject, body } = buildStatusChangeEmail({
-    key,
-    title: post.title,
-    statusName: post.statusTemplate.displayName,
-    note: lastChange?.note ?? null,
-  });
+  // bound here: the narrowing above does not reach into the send callback
+  const title = post.title;
+  const statusName = post.statusTemplate.displayName;
+  const workspaceSlug = post.project
+    ? await resolveWorkspaceSlug(post.project.organizationId).catch(() => null)
+    : null;
+  const postUrl =
+    post.project && post.number != null
+      ? buildPostUrl({
+          workspaceSlug,
+          projectSlug: post.project.slug,
+          prefix: post.project.prefix,
+          number: post.number,
+        })
+      : null;
 
   const results = await Promise.allSettled(
-    recipients.map((recipient) =>
-      notifications.sendEmail({
+    recipients.map((recipient) => {
+      const { subject, body } = buildStatusChangeEmail({
+        key,
+        title,
+        statusName,
+        note: lastChange?.note ?? null,
+        postUrl,
+        settingsUrl: buildSettingsUrl(recipient.identityProviderId),
+      });
+
+      return notifications.sendEmail({
         to: recipient.email,
         subject,
         body,
         html: false,
-      }),
-    ),
+      });
+    }),
   );
 
   return results.filter(

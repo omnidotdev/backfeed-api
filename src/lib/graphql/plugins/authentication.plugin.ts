@@ -8,6 +8,7 @@ import {
   isIntrospectionQuery,
   validateClaims,
 } from "@omnidotdev/providers/graphql";
+import { fetchWithOutageGrace } from "lib/auth/userInfoOutage";
 import { AUTH_BASE_URL, isDevEnv, protectRoutes } from "lib/config/env.config";
 import { users } from "lib/db/schema";
 
@@ -16,6 +17,13 @@ import type { UserInfoClaims } from "@omnidotdev/providers";
 import type { InsertUser, SelectUser } from "lib/db/schema";
 import type { GraphQLContext } from "lib/graphql/createGraphqlContext";
 
+/**
+ * Userinfo claims are cached per token for 30 seconds and dropped a minute
+ * after their last fetch (set per query below), so a token the IDP stops
+ * honoring (expired, or revoked at sign-out) stops authenticating within 30
+ * seconds. The entry outlives the request that fetched it, so the
+ * organizations plugin still reads it later in the same request
+ */
 const queryClient = createAuthQueryClient();
 
 /** Extract organization claims from cached userinfo for a given access token */
@@ -84,19 +92,25 @@ const resolveUser: ResolveUserFn<SelectUser, GraphQLContext> = async (
     }
 
     // Fetch user claims from userinfo endpoint - this validates the access token
-    // and provides the authoritative user identity claims
-    const claims = await queryClient.ensureQueryData({
+    // and provides the authoritative user identity claims. fetchQuery honors
+    // staleTime; ensureQueryData would serve the cached claims for the life of
+    // the process (queries are never garbage collected on a server by default),
+    // so an expired or revoked token would keep authenticating
+    const claims = await fetchWithOutageGrace(queryClient, {
       queryKey: ["UserInfo", { accessToken }],
+      staleTime: 30_000,
+      gcTime: 60_000,
       queryFn: async () => {
         const response = await fetch(`${AUTH_BASE_URL}/oauth2/userinfo`, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
           },
+          signal: AbortSignal.timeout(10_000),
         });
 
         if (!response.ok) {
           throw new AuthenticationError(
-            "Invalid access token or request failed",
+            `Userinfo request failed (${response.status})`,
             "USERINFO_FAILED",
           );
         }

@@ -18,6 +18,8 @@ type Db = typeof dbPool;
 interface Recipient {
   id: string;
   email: string;
+  /** IDP user id, which keys the recipient's profile URL */
+  identityProviderId: string;
 }
 
 /**
@@ -52,6 +54,7 @@ export const getStatusChangeRecipients = async (
     .select({
       id: users.id,
       email: users.email,
+      identityProviderId: users.identityProviderId,
       postUpdates: notificationPreferences.postUpdates,
     })
     .from(users)
@@ -63,5 +66,9 @@ export const getStatusChangeRecipients = async (
 
   return rows
     .filter((row) => row.postUpdates !== false && !!row.email)
-    .map((row) => ({ id: row.id, email: row.email }));
+    .map((row) => ({
+      id: row.id,
+      email: row.email,
+      identityProviderId: row.identityProviderId,
+    }));
 };

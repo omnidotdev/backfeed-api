@@ -9,6 +9,7 @@ import { signals, statusTemplates } from "lib/db/schema";
 import { isWithinLimit } from "lib/entitlements";
 import { changePostStatus, getPostRef } from "lib/feedback/changeStatus";
 import { findSimilarPosts } from "lib/feedback/dedupe";
+import { isOrganizationStatusTemplate, resolveDefaultStatusTemplateId } from "lib/feedback/defaultStatus";
 import { embeddingProvider } from "lib/feedback/embedding";
 import { ingestSignal, promoteSignalToPost } from "lib/feedback/promote";
 import { extractMentionUserIds } from "lib/feedback/references";
@@ -128,7 +129,7 @@ const spec_postTag = {
     }
   },
   extensions: {
-    oid: "18833",
+    oid: "19552",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -210,7 +211,7 @@ const spec_postStatusChange = {
     }
   },
   extensions: {
-    oid: "18907",
+    oid: "19640",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -295,7 +296,7 @@ const spec_reaction = {
     }
   },
   extensions: {
-    oid: "18874",
+    oid: "19602",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -376,7 +377,7 @@ const spec_tag = {
     }
   },
   extensions: {
-    oid: "18842",
+    oid: "19565",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -449,7 +450,7 @@ const notificationPreferenceCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "18932",
+    oid: "19668",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -544,7 +545,7 @@ const spec_comment = {
     }
   },
   extensions: {
-    oid: "18441",
+    oid: "19061",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -644,7 +645,7 @@ const spec_user = {
     }
   },
   extensions: {
-    oid: "18531",
+    oid: "19193",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -752,7 +753,7 @@ const spec_projectStatusConfig = {
     }
   },
   extensions: {
-    oid: "18505",
+    oid: "19157",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -844,7 +845,7 @@ const spec_projectLink = {
     }
   },
   extensions: {
-    oid: "18691",
+    oid: "19374",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -959,7 +960,7 @@ const notificationCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "18982",
+    oid: "19734",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -980,7 +981,7 @@ const voteTypeCodec = enumCodec({
   values: ["up", "down"],
   description: undefined,
   extensions: {
-    oid: "18424",
+    oid: "19044",
     pg: {
       serviceName: "main",
       schemaName: "public",
@@ -1071,7 +1072,7 @@ const spec_vote = {
     }
   },
   extensions: {
-    oid: "18547",
+    oid: "19214",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1191,7 +1192,7 @@ const spec_postReference = {
     }
   },
   extensions: {
-    oid: "18961",
+    oid: "19705",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1298,7 +1299,7 @@ const wardenSyncQueueCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "18717",
+    oid: "19408",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1413,7 +1414,7 @@ const spec_signalCluster = {
     }
   },
   extensions: {
-    oid: "18786",
+    oid: "19499",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1554,7 +1555,7 @@ const spec_attachment = {
     }
   },
   extensions: {
-    oid: "18764",
+    oid: "19469",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1691,7 +1692,7 @@ const spec_statusTemplate = {
     }
   },
   extensions: {
-    oid: "18518",
+    oid: "19174",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1865,7 +1866,7 @@ const spec_signal = {
     }
   },
   extensions: {
-    oid: "18730",
+    oid: "19428",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2056,7 +2057,7 @@ const spec_post = {
     }
   },
   extensions: {
-    oid: "18472",
+    oid: "19107",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2222,7 +2223,7 @@ const spec_project = {
     }
   },
   extensions: {
-    oid: "18483",
+    oid: "19124",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -5703,9 +5704,10 @@ function oldPlan23(_, args) {
 }
 const planWrapper19 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "project"]),
+    $patch = constant(null),
     $observer = context().get("observer"),
     $db = context().get("db");
-  sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
     if (!observer) throw Error("Unauthorized");
     let organizationId;
     organizationId = input.organizationId;
@@ -5937,10 +5939,12 @@ function oldPlan29(_, args) {
 }
 const planWrapper24 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "post"]),
+    $patch = $input,
     $observer = context().get("observer"),
     $db = context().get("db");
-  sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
     if (!observer) throw Error("Unauthorized");
+    const isAdmin = organizationId => checkPermission(observer.identityProviderId, "organization", organizationId, "admin");
     {
       const post = input;
       if (post.userId !== observer.id) throw Error("Unauthorized");
@@ -5952,6 +5956,17 @@ const planWrapper24 = (plan, _, fieldArgs) => {
         }
       });
       if (!project) throw Error("Project not found");
+      if (post.statusTemplateId) {
+        if (!(await isOrganizationStatusTemplate(db, {
+          statusTemplateId: post.statusTemplateId,
+          organizationId: project.organizationId
+        }))) throw Error("Invalid status");
+        const defaultStatusTemplateId = await resolveDefaultStatusTemplateId(db, {
+          projectId: project.id,
+          organizationId: project.organizationId
+        });
+        if (post.statusTemplateId !== defaultStatusTemplateId && !(await isAdmin(project.organizationId))) throw Error("Insufficient permissions");
+      }
       const posts = await db.query.posts.findMany({
           where(table, {
             eq
@@ -6911,9 +6926,10 @@ const oldPlan47 = (_$root, args) => {
 };
 const planWrapper45 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "rowId"]),
+    $patch = fieldArgs.getRaw(["input", "patch"]),
     $observer = context().get("observer"),
     $db = context().get("db");
-  sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
     if (!observer) throw Error("Unauthorized");
     let organizationId;
     {
@@ -6926,6 +6942,8 @@ const planWrapper45 = (plan, _, fieldArgs) => {
       });
       if (!project) throw Error("Project not found");
       organizationId = project.organizationId;
+      const nextOrganizationId = patch?.organizationId;
+      if (nextOrganizationId !== void 0 && nextOrganizationId !== organizationId) throw Error("Projects cannot be moved to another workspace");
     }
     if (!(await checkPermission(observer.identityProviderId, "organization", organizationId, "admin"))) throw Error("Insufficient permissions");
   });
@@ -7014,10 +7032,12 @@ const oldPlan53 = (_$root, args) => {
 };
 const planWrapper48 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "rowId"]),
+    $patch = fieldArgs.getRaw(["input", "patch"]),
     $observer = context().get("observer"),
     $db = context().get("db");
-  sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
     if (!observer) throw Error("Unauthorized");
+    const isAdmin = organizationId => checkPermission(observer.identityProviderId, "organization", organizationId, "admin");
     {
       const post = await db.query.posts.findFirst({
         where(table, {
@@ -7030,9 +7050,15 @@ const planWrapper48 = (plan, _, fieldArgs) => {
         }
       });
       if (!post) throw Error("Post not found");
-      if (observer.id !== post.userId) {
-        if (!(await checkPermission(observer.identityProviderId, "organization", post.project.organizationId, "admin"))) throw Error("Insufficient permissions");
+      const changesStatus = patch != null && typeof patch === "object" && "statusTemplateId" in patch;
+      if (observer.id !== post.userId || changesStatus) {
+        if (!(await isAdmin(post.project.organizationId))) throw Error("Insufficient permissions");
       }
+      const statusTemplateId = changesStatus ? patch.statusTemplateId : null;
+      if (statusTemplateId && !(await isOrganizationStatusTemplate(db, {
+        statusTemplateId,
+        organizationId: post.project.organizationId
+      }))) throw Error("Invalid status");
     }
   });
   return plan();
@@ -7879,9 +7905,10 @@ const oldPlan73 = (_$root, args) => {
 };
 const planWrapper70 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "rowId"]),
+    $patch = constant(null),
     $observer = context().get("observer"),
     $db = context().get("db");
-  sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
     if (!observer) throw Error("Unauthorized");
     let organizationId;
     {
@@ -7894,6 +7921,7 @@ const planWrapper70 = (plan, _, fieldArgs) => {
       });
       if (!project) throw Error("Project not found");
       organizationId = project.organizationId;
+      const nextOrganizationId = patch?.organizationId;
     }
     if (!(await checkPermission(observer.identityProviderId, "organization", organizationId, "admin"))) throw Error("Insufficient permissions");
   });
@@ -8031,10 +8059,12 @@ const oldPlan77 = (_$root, args) => {
 };
 const planWrapper74 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "rowId"]),
+    $patch = $input,
     $observer = context().get("observer"),
     $db = context().get("db");
-  sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
     if (!observer) throw Error("Unauthorized");
+    const isAdmin = organizationId => checkPermission(observer.identityProviderId, "organization", organizationId, "admin");
     {
       const post = await db.query.posts.findFirst({
         where(table, {
@@ -8047,9 +8077,15 @@ const planWrapper74 = (plan, _, fieldArgs) => {
         }
       });
       if (!post) throw Error("Post not found");
-      if (observer.id !== post.userId) {
-        if (!(await checkPermission(observer.identityProviderId, "organization", post.project.organizationId, "admin"))) throw Error("Insufficient permissions");
+      const changesStatus = false;
+      if (observer.id !== post.userId || changesStatus) {
+        if (!(await isAdmin(post.project.organizationId))) throw Error("Insufficient permissions");
       }
+      const statusTemplateId = changesStatus ? patch.statusTemplateId : null;
+      if (statusTemplateId && !(await isOrganizationStatusTemplate(db, {
+        statusTemplateId,
+        organizationId: post.project.organizationId
+      }))) throw Error("Invalid status");
     }
   });
   return plan();

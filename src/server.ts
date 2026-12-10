@@ -6,10 +6,11 @@ import { useOpenTelemetry } from "@envelop/opentelemetry";
 import { useParserCache } from "@envelop/parser-cache";
 import { useValidationCache } from "@envelop/validation-cache";
 import { useDisableIntrospection } from "@graphql-yoga/plugin-disable-introspection";
+import { trace } from "@opentelemetry/api";
 import { Elysia } from "elysia";
-import { rateLimit } from "elysia-rate-limit";
 import { schema } from "generated/graphql/schema.executable";
 import { useGrafast, useMoreDetailedErrors } from "grafast/envelop";
+import { createAccountExportRoutes } from "lib/accountExport/accountExport.route";
 import { startWardenSyncPoller, stopWardenSyncPoller } from "lib/authz";
 import {
   startWardenReconciler,
@@ -21,9 +22,11 @@ import {
   AUTHZ_API_URL,
   CORS_ALLOWED_ORIGINS,
   PORT,
+  accountExportServiceKey,
   isDevEnv,
   isProdEnv,
 } from "lib/config/env.config";
+import { dbPool } from "lib/db/db";
 import entitlementsWebhook from "lib/entitlements/webhooks";
 import emailWebhook from "lib/feedback/email.webhook";
 import createGraphqlContext from "lib/graphql/createGraphqlContext";
@@ -36,6 +39,7 @@ import idpWebhook from "lib/idp/webhooks";
 import attachmentServeRoutes from "lib/media/serve.route";
 import attachmentUploadRoutes from "lib/media/upload.route";
 import { maintenanceMiddleware } from "lib/middleware/maintenance";
+import { createRateLimit } from "lib/middleware/rateLimit";
 import {
   SEARCH_RECONCILE_INTERVAL_MS,
   initializeSearchIndexes,
@@ -116,12 +120,7 @@ async function startServer(): Promise<void> {
     })
     .get("/health", () => ({ status: "ok", commit }))
     .use(maintenanceMiddleware)
-    .use(
-      rateLimit({
-        max: 100,
-        duration: 60_000,
-      }),
-    )
+    .use(createRateLimit())
     .use(
       cors({
         origin: CORS_ALLOWED_ORIGINS!.split(","),
@@ -129,6 +128,13 @@ async function startServer(): Promise<void> {
       }),
     )
     .use(authzRoutes)
+    // "Download your data": Gatekeeper's service key only, never a user token
+    .use(
+      createAccountExportRoutes({
+        serviceKey: accountExportServiceKey,
+        db: dbPool,
+      }),
+    )
     .use(entitlementsWebhook)
     .use(idpWebhook)
     .use(emailWebhook)
@@ -149,10 +155,19 @@ async function startServer(): Promise<void> {
           // disable GraphQL schema introspection in production to mitigate reverse engineering
           isProdEnv && useDisableIntrospection(),
           isProdEnv &&
-            useOpenTelemetry({
-              variables: true,
-              result: false, // Disable full result logging to reduce serialization overhead
-            }),
+            // Record operation names and timing only: variables, results, the
+            // document, and resolver args carry secrets and personal data. The global
+            // provider is passed so spans never fall back to the plugin's console
+            // exporter, which prints them into the logs
+            useOpenTelemetry(
+              {
+                variables: false,
+                result: false,
+                document: false,
+                resolvers: false,
+              },
+              trace.getTracerProvider(),
+            ),
           // parser and validation caches recommended for Grafast (https://grafast.org/grafast/servers#envelop)
           useParserCache(),
           useValidationCache(),

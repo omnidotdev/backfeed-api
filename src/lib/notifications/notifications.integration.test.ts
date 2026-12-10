@@ -147,9 +147,18 @@ describe.skipIf(!DATABASE_URL)("notifications (db integration)", () => {
 
   test("notify sends one email per opted-in recipient", async () => {
     const { provider, sent } = makeFakeNotifications();
-    const count = await notifyStatusChange(db, provider, postId, actorId);
+    const count = await notifyStatusChange(
+      db,
+      provider,
+      postId,
+      actorId,
+      async () => "acme",
+    );
 
     expect(count).toBe(2);
+    // each email links the post and the recipient's own settings page
+    expect(sent[0].body).toContain("https://backfeed.omni.dev/@acme/");
+    expect(sent[0].body).toMatch(/\/profile\/[0-9a-f-]+\/account/);
     expect(sent).toHaveLength(2);
     expect(sent[0].subject).toContain("NTF-");
     expect(sent[0].subject).toContain("Planned");

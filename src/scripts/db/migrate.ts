@@ -9,8 +9,29 @@
  */
 
 import { runMigrations } from "@omnidotdev/providers/db";
+import { Pool } from "pg";
+
+/**
+ * Ensure the extensions the feedback brain schema needs (vector columns and
+ * the lexical fallback) exist before migrations run, so a fresh database (CI,
+ * a rebuilt cluster) migrates. `IF NOT EXISTS` is a privilege-free no-op once
+ * installed, so a failure means the extension is genuinely missing: pgvector
+ * is not a trusted extension, so the database image must include it and the
+ * connecting role must be allowed to create it
+ */
+const ensureExtensions = async (): Promise<void> => {
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    for (const name of ["pg_trgm", "vector"]) {
+      await pool.query(`CREATE EXTENSION IF NOT EXISTS ${name}`);
+    }
+  } finally {
+    await pool.end();
+  }
+};
 
 try {
+  await ensureExtensions();
   await runMigrations();
 } catch (err) {
   console.error("[Migrate] Migration failed:", err);

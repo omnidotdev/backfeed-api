@@ -100,6 +100,14 @@ export const isImageModerationEnabled = !!SEE_LESS_API_URL;
 export const isNotificationsEnabled =
   !!HERALD_API_URL && !!HERALD_API_KEY && !!HERALD_DEFAULT_FROM;
 
+/**
+ * Bearer key Gatekeeper presents to `GET /account-export/:userId` when it
+ * builds a person's "Download your data" archive. Read at request time; unset
+ * refuses every export.
+ */
+export const accountExportServiceKey = (): string | undefined =>
+  process.env.ACCOUNT_EXPORT_SERVICE_KEY;
+
 // Startup warnings for optional integrations
 if (!BILLING_BASE_URL)
   console.warn("BILLING_BASE_URL not set, billing disabled");
@@ -109,6 +117,10 @@ if (!VORTEX_API_URL)
   console.warn("VORTEX_API_URL not set, event streaming disabled");
 if (!FLAGS_API_HOST)
   console.warn("FLAGS_API_HOST not set, feature flags disabled");
+if (!process.env.ACCOUNT_EXPORT_SERVICE_KEY?.trim())
+  console.warn(
+    "ACCOUNT_EXPORT_SERVICE_KEY not set, account data exports disabled",
+  );
 if (!MEILISEARCH_URL) console.warn("MEILISEARCH_URL not set, search disabled");
 if (!S3_BUCKET)
   console.warn(
