@@ -1,6 +1,6 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-FROM oven/bun:1 AS base
+FROM oven/bun:1.4.4@sha256:1d22548f177f4ff38e0c15baa3c2c46c6c2060ba2d1bc573bb4720b407548f1d AS base
 WORKDIR /app
 
 # Build
@@ -10,7 +10,9 @@ RUN bun install --frozen-lockfile
 COPY . .
 ARG GIT_SHA
 RUN echo "$GIT_SHA" > /app/.git-sha
-RUN bun run build
+# Bundle with NODE_ENV=production: the bundler inlines NODE_ENV at build time,
+# so without it libraries that read it (e.g. Grafast) run in development mode
+RUN NODE_ENV=production bun run build
 # Guard: bun's bundler can emit an undefined __promiseAll helper for concurrent
 # async-module init, crash-looping the server on boot (the 2026-06 aether
 # incident). Fail the build before a broken bundle can deploy.

@@ -38,11 +38,15 @@ export const {
   S3_SECRET_ACCESS_KEY,
   /** Override base URL for public object URLs (e.g. a CDN in front of the bucket) */
   S3_PUBLIC_BASE_URL,
-  // Embeddings (semantic dedupe + clustering). OpenAI-compatible /embeddings API;
-  // when unset, the brain falls back to lexical (pg_trgm) dedupe and clustering is off.
-  EMBEDDING_API_URL,
-  EMBEDDING_API_KEY,
-  EMBEDDING_MODEL,
+  // Synapse AI gateway (AI triage embeddings: semantic dedupe + clustering),
+  // product-scoped keys billed to the workspace. When unset, the brain falls
+  // back to lexical (pg_trgm) dedupe and clustering is off.
+  /** Gateway base URL (root; the client appends `/v1/embeddings`) */
+  SYNAPSE_BASE_URL,
+  /** Provisioning API base URL (api.synapse, not the gateway) */
+  SYNAPSE_API_URL,
+  /** Fleet gateway secret authorizing managed-key provisioning */
+  SYNAPSE_GATEWAY_SECRET,
   // Inbound email ingestion (Herald -> webhook). Messages to <project-key>@<domain>
   // become signals; disabled when either is unset.
   HERALD_WEBHOOK_SECRET,
@@ -75,8 +79,9 @@ export const isSearchEnabled = !!MEILISEARCH_URL && !!MEILISEARCH_MASTER_KEY;
 /** Whether object storage (real attachment uploads) is configured */
 export const isStorageEnabled = !!S3_BUCKET;
 
-/** Whether a semantic embedding provider is configured (else lexical fallback) */
-export const isEmbeddingEnabled = !!EMBEDDING_API_URL;
+/** Whether AI triage embeddings are configured (else lexical fallback) */
+export const isEmbeddingEnabled =
+  !!SYNAPSE_BASE_URL && !!SYNAPSE_API_URL && !!SYNAPSE_GATEWAY_SECRET;
 
 /** Whether inbound email ingestion is configured */
 export const isEmailIngestionEnabled =
@@ -92,6 +97,14 @@ export const isImageModerationEnabled = !!SEE_LESS_API_URL;
 export const isNotificationsEnabled =
   !!HERALD_API_URL && !!HERALD_API_KEY && !!HERALD_DEFAULT_FROM;
 
+/**
+ * Bearer key Gatekeeper presents to `GET /account-export/:userId` when it
+ * builds a person's "Download your data" archive. Read at request time; unset
+ * refuses every export.
+ */
+export const accountExportServiceKey = (): string | undefined =>
+  process.env.ACCOUNT_EXPORT_SERVICE_KEY;
+
 // Startup warnings for optional integrations
 if (!BILLING_BASE_URL)
   console.warn("BILLING_BASE_URL not set, billing disabled");
@@ -99,14 +112,18 @@ if (!AUTHZ_API_URL)
   console.warn("AUTHZ_API_URL not set, authorization disabled");
 if (!VORTEX_API_URL)
   console.warn("VORTEX_API_URL not set, event streaming disabled");
+if (!process.env.ACCOUNT_EXPORT_SERVICE_KEY?.trim())
+  console.warn(
+    "ACCOUNT_EXPORT_SERVICE_KEY not set, account data exports disabled",
+  );
 if (!MEILISEARCH_URL) console.warn("MEILISEARCH_URL not set, search disabled");
 if (!S3_BUCKET)
   console.warn(
     "S3_BUCKET not set, attachment uploads use the noop storage provider (files are not persisted)",
   );
-if (!EMBEDDING_API_URL)
+if (!isEmbeddingEnabled)
   console.warn(
-    "EMBEDDING_API_URL not set, semantic dedupe/clustering disabled (lexical fallback)",
+    "SYNAPSE_BASE_URL/SYNAPSE_API_URL/SYNAPSE_GATEWAY_SECRET not set, AI triage (semantic dedupe/clustering) disabled (lexical fallback)",
   );
 if (!isEmailIngestionEnabled)
   console.warn(

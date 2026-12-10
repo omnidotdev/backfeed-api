@@ -1,5 +1,9 @@
 import { EXPORTABLE } from "graphile-export/helpers";
 import { checkPermission } from "lib/authz";
+import {
+  isOrganizationStatusTemplate,
+  resolveDefaultStatusTemplateId,
+} from "lib/feedback/defaultStatus";
 import { context, sideEffect } from "postgraphile/grafast";
 import { wrapPlans } from "postgraphile/utils";
 
@@ -12,8 +16,9 @@ import type { MutationScope } from "./types";
 /**
  * Validate post permissions via PDP.
  *
- * - Create: Any authenticated user (with tier limits)
- * - Update: Author or admin+ on organization
+ * - Create: Any authenticated user (with tier limits); only admin+ may file a
+ *   post into a status other than the project's default
+ * - Update: Author or admin+ on organization; changing the status is admin+
  * - Delete: Author or admin+ on organization
  */
 const validatePermissions = (propName: string, scope: MutationScope) =>
@@ -25,73 +30,132 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
       billingBypassOrgIds,
       FEATURE_KEYS,
       isWithinLimit,
+      isOrganizationStatusTemplate,
+      resolveDefaultStatusTemplateId,
       propName,
       scope,
     ): PlanWrapperFn =>
       (plan, _, fieldArgs) => {
         const $input = fieldArgs.getRaw(["input", propName]);
+        // only updatePost has a patch; reading it on another input throws at
+        // plan time, so other scopes pass a placeholder that is never read
+        const $patch =
+          scope === "update" ? fieldArgs.getRaw(["input", "patch"]) : $input;
         const $observer = context().get("observer");
         const $db = context().get("db");
 
-        sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
-          if (!observer) throw new Error("Unauthorized");
+        sideEffect(
+          [$input, $patch, $observer, $db],
+          async ([input, patch, observer, db]) => {
+            if (!observer) throw new Error("Unauthorized");
 
-          if (scope === "create") {
-            const post = input as InsertPost;
-
-            const project = await db.query.projects.findFirst({
-              where: (table, { eq }) => eq(table.id, post.projectId),
-            });
-
-            if (!project) throw new Error("Project not found");
-
-            // Get posts for this project to check unique users
-            const posts = await db.query.posts.findMany({
-              where: (table, { eq }) => eq(table.projectId, post.projectId),
-              columns: { userId: true },
-            });
-
-            // Check unique feedback users limit
-            const uniqueUsers = [...new Set(posts.map((p) => p.userId))];
-            const currentUniqueCount = uniqueUsers.includes(observer.id)
-              ? uniqueUsers.length
-              : uniqueUsers.length + 1;
-
-            const withinLimit = await isWithinLimit(
-              { organizationId: project.organizationId },
-              FEATURE_KEYS.MAX_FEEDBACK_USERS,
-              currentUniqueCount - 1,
-              billingBypassOrgIds,
-            );
-
-            if (!withinLimit && !uniqueUsers.includes(observer.id)) {
-              throw new Error(
-                "Maximum number of unique users providing feedback has been reached",
-              );
-            }
-          } else {
-            const post = await db.query.posts.findFirst({
-              where: (table, { eq }) => eq(table.id, input),
-              with: {
-                project: true,
-              },
-            });
-
-            if (!post) throw new Error("Post not found");
-
-            // Author can always modify their own posts
-            if (observer.id !== post.userId) {
-              // Check admin permission via PDP on organization
-              const allowed = await checkPermission(
+            const isAdmin = (organizationId: string) =>
+              checkPermission(
                 observer.identityProviderId,
                 "organization",
-                post.project.organizationId,
+                organizationId,
                 "admin",
               );
-              if (!allowed) throw new Error("Insufficient permissions");
+
+            if (scope === "create") {
+              const post = input as InsertPost;
+
+              // A post is always authored by the caller; the input's userId was
+              // previously trusted, so anyone could post as anyone
+              if (post.userId !== observer.id) throw new Error("Unauthorized");
+
+              const project = await db.query.projects.findFirst({
+                where: (table, { eq }) => eq(table.id, post.projectId),
+              });
+
+              if (!project) throw new Error("Project not found");
+
+              // a post may only carry its own organization's status, and only
+              // admins may file it anywhere but the project's default status
+              if (post.statusTemplateId) {
+                const isOwnStatus = await isOrganizationStatusTemplate(db, {
+                  statusTemplateId: post.statusTemplateId,
+                  organizationId: project.organizationId,
+                });
+                if (!isOwnStatus) throw new Error("Invalid status");
+
+                const defaultStatusTemplateId =
+                  await resolveDefaultStatusTemplateId(db, {
+                    projectId: project.id,
+                    organizationId: project.organizationId,
+                  });
+
+                if (
+                  post.statusTemplateId !== defaultStatusTemplateId &&
+                  !(await isAdmin(project.organizationId))
+                )
+                  throw new Error("Insufficient permissions");
+              }
+
+              // Get posts for this project to check unique users
+              const posts = await db.query.posts.findMany({
+                where: (table, { eq }) => eq(table.projectId, post.projectId),
+                columns: { userId: true },
+              });
+
+              // Check unique feedback users limit
+              const uniqueUsers = [...new Set(posts.map((p) => p.userId))];
+              const currentUniqueCount = uniqueUsers.includes(observer.id)
+                ? uniqueUsers.length
+                : uniqueUsers.length + 1;
+
+              const withinLimit = await isWithinLimit(
+                { organizationId: project.organizationId },
+                FEATURE_KEYS.MAX_FEEDBACK_USERS,
+                currentUniqueCount - 1,
+                billingBypassOrgIds,
+              );
+
+              if (!withinLimit && !uniqueUsers.includes(observer.id)) {
+                throw new Error(
+                  "Maximum number of unique users providing feedback has been reached",
+                );
+              }
+            } else {
+              const post = await db.query.posts.findFirst({
+                where: (table, { eq }) => eq(table.id, input),
+                with: {
+                  project: true,
+                },
+              });
+
+              if (!post) throw new Error("Post not found");
+
+              const changesStatus =
+                scope === "update" &&
+                patch != null &&
+                typeof patch === "object" &&
+                "statusTemplateId" in patch;
+
+              // Author can modify their own posts, but moving a post between
+              // statuses is a moderation action reserved for admins
+              if (observer.id !== post.userId || changesStatus) {
+                // Check admin permission via PDP on organization
+                const allowed = await isAdmin(post.project.organizationId);
+                if (!allowed) throw new Error("Insufficient permissions");
+              }
+
+              const statusTemplateId = changesStatus
+                ? (patch as { statusTemplateId?: string | null })
+                    .statusTemplateId
+                : null;
+
+              if (
+                statusTemplateId &&
+                !(await isOrganizationStatusTemplate(db, {
+                  statusTemplateId,
+                  organizationId: post.project.organizationId,
+                }))
+              )
+                throw new Error("Invalid status");
             }
-          }
-        });
+          },
+        );
 
         return plan();
       },
@@ -102,6 +166,8 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
       billingBypassOrgIds,
       FEATURE_KEYS,
       isWithinLimit,
+      isOrganizationStatusTemplate,
+      resolveDefaultStatusTemplateId,
       propName,
       scope,
     ],
@@ -110,8 +176,8 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
 /**
  * Authorization plugin for posts.
  *
- * - Create: Any authenticated user (with tier limits)
- * - Update: Author or admin+
+ * - Create: Any authenticated user (with tier limits); non-default status is admin+
+ * - Update: Author or admin+; status changes are admin+
  * - Delete: Author or admin+
  */
 const PostPlugin = wrapPlans({

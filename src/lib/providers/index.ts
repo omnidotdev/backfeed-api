@@ -41,12 +41,20 @@ export const authz = AUTHZ_API_URL
     })
   : undefined;
 
+/**
+ * How long the billing provider caches an entitlements answer. Pinned here
+ * (the provider's own default) so the entitlements module can count what an
+ * entitlement event clears
+ */
+export const ENTITLEMENTS_CACHE_TTL_MS = 5 * 60_000;
+
 export const billing = BILLING_BASE_URL
   ? createBillingProvider({
       provider: "aether",
       baseUrl: BILLING_BASE_URL,
       serviceApiKey: BILLING_SERVICE_API_KEY,
       appId: "backfeed",
+      cacheTtlMs: ENTITLEMENTS_CACHE_TTL_MS,
     })
   : undefined;
 

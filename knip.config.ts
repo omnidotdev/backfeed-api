@@ -7,7 +7,8 @@ import type { KnipConfig } from "knip";
 const knipConfig: KnipConfig = {
   // Test files are entry points (the suite is run via `bun test`, which knip
   // does not auto-detect), so their imports count as used
-  entry: ["src/**/*.test.ts"],
+  // the test setup is preloaded via bunfig.toml
+  entry: ["src/**/*.test.ts", "src/lib/test/setup.ts"],
   ignore: [
     // ODK code generation config
     "odk.config.ts",
