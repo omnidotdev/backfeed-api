@@ -153,11 +153,12 @@ describe("createEmbeddingProvider", () => {
     ]);
     expect(gateway.requests).toHaveLength(1);
     const [request] = gateway.requests;
-    expect(request?.url).toBe("https://gw.example/v1/embeddings");
-    expect(
-      (request?.init.headers as Record<string, string>).Authorization,
-    ).toBe("Bearer synapse_scoped");
-    expect(JSON.parse(String(request?.init.body))).toEqual({
+    if (!request) throw new Error("expected a gateway request");
+    expect(request.url).toBe("https://gw.example/v1/embeddings");
+    expect((request.init.headers as Record<string, string>).Authorization).toBe(
+      "Bearer synapse_scoped",
+    );
+    expect(JSON.parse(String(request.init.body))).toEqual({
       model: "openai/text-embedding-3-small",
       input: "slow export",
     });
