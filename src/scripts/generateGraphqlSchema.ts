@@ -25,6 +25,10 @@ import { signals, statusTemplates } from "lib/db/schema";
 import { checkOrganizationLimit, isWithinLimit } from "lib/entitlements";
 import { changePostStatus, getPostRef } from "lib/feedback/changeStatus";
 import { findSimilarPosts } from "lib/feedback/dedupe";
+import {
+  isOrganizationStatusTemplate,
+  resolveDefaultStatusTemplateId,
+} from "lib/feedback/defaultStatus";
 import { embeddingProvider } from "lib/feedback/embedding";
 import { ingestSignal, promoteSignalToPost } from "lib/feedback/promote";
 import { extractMentionUserIds } from "lib/feedback/references";
@@ -197,6 +201,10 @@ const generateGraphqlSchema = async () => {
       "lib/db/schema": { signals, statusTemplates },
       "lib/feedback/changeStatus": { changePostStatus, getPostRef },
       "lib/feedback/dedupe": { findSimilarPosts },
+      "lib/feedback/defaultStatus": {
+        isOrganizationStatusTemplate,
+        resolveDefaultStatusTemplateId,
+      },
       "lib/feedback/embedding": { embeddingProvider },
       "lib/feedback/promote": { ingestSignal, promoteSignalToPost },
       "lib/feedback/references": { extractMentionUserIds },
