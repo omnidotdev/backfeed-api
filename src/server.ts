@@ -38,7 +38,6 @@ import {
 import idpWebhook from "lib/idp/webhooks";
 import attachmentServeRoutes from "lib/media/serve.route";
 import attachmentUploadRoutes from "lib/media/upload.route";
-import { maintenanceMiddleware } from "lib/middleware/maintenance";
 import { createRateLimit } from "lib/middleware/rateLimit";
 import {
   SEARCH_RECONCILE_INTERVAL_MS,
@@ -119,7 +118,6 @@ async function startServer(): Promise<void> {
       set.headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     })
     .get("/health", () => ({ status: "ok", commit }))
-    .use(maintenanceMiddleware)
     .use(createRateLimit())
     .use(
       cors({
