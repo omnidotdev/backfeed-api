@@ -45,6 +45,11 @@ import {
   FEATURE_KEYS,
   billingBypassOrgIds,
 } from "lib/graphql/plugins/authorization/constants";
+import {
+  applyProjectVisibility,
+  isProjectVisible,
+  memberOrganizationIds,
+} from "lib/graphql/plugins/authorization/projectVisibility";
 import { validateOrgExists } from "lib/idp/validateOrg";
 import { deleteStorageObjects } from "lib/media/cleanupAttachments";
 import { moderateText } from "lib/moderation";
@@ -222,6 +227,11 @@ const generateGraphqlSchema = async () => {
       "lib/graphql/plugins/authorization/constants": {
         FEATURE_KEYS,
         billingBypassOrgIds,
+      },
+      "lib/graphql/plugins/authorization/projectVisibility": {
+        applyProjectVisibility,
+        isProjectVisible,
+        memberOrganizationIds,
       },
       "lib/auth/organizations": { getDefaultOrganization },
       "lib/idp/validateOrg": { validateOrgExists },

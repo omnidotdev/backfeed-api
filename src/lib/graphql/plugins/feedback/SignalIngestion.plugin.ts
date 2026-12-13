@@ -28,6 +28,10 @@ import {
   ingestSignal as ingestSignalRecord,
   promoteSignalToPost as promoteSignalRecord,
 } from "lib/feedback/promote";
+import {
+  isProjectVisible,
+  memberOrganizationIds,
+} from "lib/graphql/plugins/authorization/projectVisibility";
 import { events } from "lib/providers";
 import { indexPost, isSearchEnabled } from "lib/search";
 import { context, lambda } from "postgraphile/grafast";
@@ -95,24 +99,48 @@ const SignalIngestionPlugin = makeExtendSchemaPlugin(() => ({
   plans: {
     Query: {
       similarPosts: EXPORTABLE(
-        (context, findSimilarPosts, lambda) =>
+        (
+          context,
+          findSimilarPosts,
+          isProjectVisible,
+          lambda,
+          memberOrganizationIds,
+        ) =>
           // biome-ignore lint/suspicious/noExplicitAny: Grafast plan signature
           function plan(_$root: any, fieldArgs: any) {
             const $projectId = fieldArgs.getRaw("projectId");
             const $content = fieldArgs.getRaw("content");
             const $db = context().get("db");
+            const $observer = context().get("observer");
+            const $organizations = context().get("organizations");
 
             return lambda(
-              [$projectId, $content, $db],
+              [$projectId, $content, $db, $observer, $organizations],
               // biome-ignore lint/suspicious/noExplicitAny: Grafast lambda values
               async (values: any) => {
-                const [projectId, content, db] = values;
+                const [projectId, content, db, observer, organizations] =
+                  values;
+
+                // A private project's posts are its workspace's alone
+                const visible = await isProjectVisible(
+                  db,
+                  projectId,
+                  memberOrganizationIds(observer, organizations),
+                );
+                if (!visible) return [];
+
                 return findSimilarPosts(db, projectId, content);
               },
               false,
             );
           },
-        [context, findSimilarPosts, lambda],
+        [
+          context,
+          findSimilarPosts,
+          isProjectVisible,
+          lambda,
+          memberOrganizationIds,
+        ],
       ),
     },
     Mutation: {
