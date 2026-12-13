@@ -1,10 +1,16 @@
-import { describe, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
 import {
   assertSchemaSurface,
   loadSchema,
 } from "@omnidotdev/providers/graphql-surface";
+import {
+  GraphQLEnumType,
+  GraphQLInputObjectType,
+  GraphQLNonNull,
+  GraphQLObjectType,
+} from "graphql";
 
 import type { SchemaSurfacePolicy } from "@omnidotdev/providers/graphql-surface";
 
@@ -31,7 +37,6 @@ const POLICY: SchemaSurfacePolicy = {
     tagByProjectIdAndName: "public feedback board read",
     comment: "custom field (ReferenceExtraction.plugin)",
     user: "custom field (observer.plugin)",
-    userByEmail: "public feedback board read",
     userByIdentityProviderId: "public feedback board read",
     userByUsername: "public feedback board read",
     projectStatusConfig: "custom field (ProjectStatusConfig.plugin)",
@@ -135,5 +140,33 @@ const schema = loadSchema(
 describe("GraphQL schema surface", () => {
   test("matches the reviewed policy", () => {
     assertSchemaSurface(schema, POLICY);
+  });
+
+  test("never lets one person find or read another's email", () => {
+    const user = schema.getType("User");
+
+    if (!(user instanceof GraphQLObjectType)) throw new Error("no User type");
+
+    const email = user.getFields().email;
+
+    // Nullable, since it is null for everyone but the person themselves
+    expect(email).toBeDefined();
+    expect(email?.type instanceof GraphQLNonNull).toBe(false);
+
+    for (const name of ["UserFilter", "UserCondition"]) {
+      const input = schema.getType(name);
+
+      if (input instanceof GraphQLInputObjectType) {
+        expect(Object.keys(input.getFields())).not.toContain("email");
+      }
+    }
+
+    const orderBy = schema.getType("UserOrderBy");
+
+    if (orderBy instanceof GraphQLEnumType) {
+      expect(orderBy.getValues().map((value) => value.name)).not.toContain(
+        "EMAIL_ASC",
+      );
+    }
   });
 });

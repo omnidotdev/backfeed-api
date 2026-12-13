@@ -14,6 +14,7 @@ import {
   SmartTagPlugin,
   StatusTemplatePlugin,
   TagPlugin,
+  UserEmailPlugin,
   UserPlugin,
   VotePlugin,
 } from "lib/graphql/plugins/authorization";
@@ -76,6 +77,8 @@ const preset: GraphileConfig.Preset = {
     // Authorization plugins (pre-mutation validation)
     PrimaryKeyMutationsOnlyPlugin,
     UserPlugin,
+    // A user's email is theirs alone
+    UserEmailPlugin,
     ProjectPlugin,
     ProjectLinkPlugin,
     ProjectStatusConfigPlugin,

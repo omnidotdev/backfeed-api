@@ -8,6 +8,17 @@ const SmartTagPlugin = jsonPgSmartTags({
   version: 1,
   config: {
     class: {
+      user: {
+        attribute: {
+          // An account's address is the person's own (see UserEmail.plugin):
+          // no caller may look a user up, filter, or sort by it
+          email: { tags: { behavior: "-filterBy -orderBy" } },
+        },
+        constraint: {
+          // Drops the generated `userByEmail` lookup, which answered anyone
+          user_email_unique: { tags: { behavior: "-*" } },
+        },
+      },
       post: {
         attribute: {
           // Authorship is fixed at creation (the create path checks it is the

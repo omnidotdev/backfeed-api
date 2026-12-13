@@ -1719,9 +1719,6 @@ input UserFilter {
   """Filter by the object’s `username` field."""
   username: StringFilter
 
-  """Filter by the object’s `email` field."""
-  email: StringFilter
-
   """Filter by the object’s `createdAt` field."""
   createdAt: DatetimeFilter
 
@@ -4433,7 +4430,7 @@ type User {
   rowId: UUID!
   identityProviderId: UUID!
   username: String
-  email: String!
+  email: String
   createdAt: Datetime!
   updatedAt: Datetime!
   name: String!
@@ -8005,9 +8002,6 @@ input UserCondition {
   """Checks for equality with the object’s `username` field."""
   username: String
 
-  """Checks for equality with the object’s `email` field."""
-  email: String
-
   """Checks for equality with the object’s `createdAt` field."""
   createdAt: Datetime
 
@@ -8032,8 +8026,6 @@ enum UserOrderBy {
   IDENTITY_PROVIDER_ID_DESC
   USERNAME_ASC
   USERNAME_DESC
-  EMAIL_ASC
-  EMAIL_DESC
   CREATED_AT_ASC
   CREATED_AT_DESC
   UPDATED_AT_ASC
@@ -10965,9 +10957,6 @@ type Query implements Node {
 
   """Get a single `User`."""
   user(rowId: UUID!): User
-
-  """Get a single `User`."""
-  userByEmail(email: String!): User
 
   """Get a single `User`."""
   userByIdentityProviderId(identityProviderId: UUID!): User
