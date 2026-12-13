@@ -1,5 +1,6 @@
 import { EXPORTABLE } from "graphile-export/helpers";
 import { checkPermission } from "lib/authz";
+import { isOrganizationStatusTemplate } from "lib/feedback/defaultStatus";
 import { context, sideEffect } from "postgraphile/grafast";
 import { wrapPlans } from "postgraphile/utils";
 
@@ -10,13 +11,20 @@ import type { MutationScope } from "./types";
 /**
  * Validate project status config permissions via PDP.
  *
- * - Create: Admin+ on organization
+ * - Create: Admin+ on organization, with one of the organization's statuses
  * - Update: Admin+ on organization
  * - Delete: Admin+ on organization
  */
 const validatePermissions = (propName: string, scope: MutationScope) =>
   EXPORTABLE(
-    (context, sideEffect, checkPermission, propName, scope): PlanWrapperFn =>
+    (
+      context,
+      sideEffect,
+      checkPermission,
+      isOrganizationStatusTemplate,
+      propName,
+      scope,
+    ): PlanWrapperFn =>
       (plan, _, fieldArgs) => {
         const $input = fieldArgs.getRaw(["input", propName]);
         const $observer = context().get("observer");
@@ -28,7 +36,8 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
           let organizationId: string;
 
           if (scope === "create") {
-            const projectId = (input as InsertProjectStatusConfig).projectId;
+            const { projectId, statusTemplateId } =
+              input as InsertProjectStatusConfig;
 
             const project = await db.query.projects.findFirst({
               where: (table, { eq }) => eq(table.id, projectId),
@@ -37,6 +46,14 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
             if (!project) throw new Error("Project not found");
 
             organizationId = project.organizationId;
+
+            // The status must be the project's own workspace's, or the
+            // project's board would show another workspace's status
+            const isOwnStatus = await isOrganizationStatusTemplate(db, {
+              statusTemplateId,
+              organizationId,
+            });
+            if (!isOwnStatus) throw new Error("Invalid status");
           } else {
             const config = await db.query.projectStatusConfigs.findFirst({
               where: (table, { eq }) => eq(table.id, input),
@@ -62,13 +79,20 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
 
         return plan();
       },
-    [context, sideEffect, checkPermission, propName, scope],
+    [
+      context,
+      sideEffect,
+      checkPermission,
+      isOrganizationStatusTemplate,
+      propName,
+      scope,
+    ],
   );
 
 /**
  * Authorization plugin for project status configs.
  *
- * - Create: Admin+ on organization
+ * - Create: Admin+ on organization, with one of its statuses
  * - Update: Admin+ on organization
  * - Delete: Admin+ on organization
  */

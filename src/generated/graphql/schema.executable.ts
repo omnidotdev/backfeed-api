@@ -129,7 +129,7 @@ const spec_postTag = {
     }
   },
   extensions: {
-    oid: "24551",
+    oid: "27259",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -211,7 +211,7 @@ const spec_postStatusChange = {
     }
   },
   extensions: {
-    oid: "24625",
+    oid: "27333",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -300,7 +300,7 @@ const spec_reaction = {
     }
   },
   extensions: {
-    oid: "24592",
+    oid: "27300",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -383,7 +383,7 @@ const spec_tag = {
     }
   },
   extensions: {
-    oid: "24560",
+    oid: "27268",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -456,7 +456,7 @@ const notificationPreferenceCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "24650",
+    oid: "27358",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -555,7 +555,7 @@ const spec_comment = {
     }
   },
   extensions: {
-    oid: "24159",
+    oid: "26867",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -657,7 +657,7 @@ const spec_user = {
     }
   },
   extensions: {
-    oid: "24249",
+    oid: "26957",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -769,7 +769,7 @@ const spec_projectStatusConfig = {
     }
   },
   extensions: {
-    oid: "24223",
+    oid: "26931",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -863,7 +863,7 @@ const spec_projectLink = {
     }
   },
   extensions: {
-    oid: "24409",
+    oid: "27117",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -978,7 +978,7 @@ const notificationCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "24700",
+    oid: "27408",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -999,7 +999,7 @@ const voteTypeCodec = enumCodec({
   values: ["up", "down"],
   description: undefined,
   extensions: {
-    oid: "24142",
+    oid: "26850",
     pg: {
       serviceName: "main",
       schemaName: "public",
@@ -1092,7 +1092,7 @@ const spec_vote = {
     }
   },
   extensions: {
-    oid: "24265",
+    oid: "26973",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1212,7 +1212,7 @@ const spec_postReference = {
     }
   },
   extensions: {
-    oid: "24679",
+    oid: "27387",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1319,7 +1319,7 @@ const wardenSyncQueueCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "24435",
+    oid: "27143",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1434,7 +1434,7 @@ const spec_signalCluster = {
     }
   },
   extensions: {
-    oid: "24504",
+    oid: "27212",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1504,7 +1504,9 @@ const spec_attachment = {
       codec: TYPES.text,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -1579,7 +1581,7 @@ const spec_attachment = {
     }
   },
   extensions: {
-    oid: "24482",
+    oid: "27190",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1718,7 +1720,7 @@ const spec_statusTemplate = {
     }
   },
   extensions: {
-    oid: "24236",
+    oid: "26944",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1892,7 +1894,7 @@ const spec_signal = {
     }
   },
   extensions: {
-    oid: "24448",
+    oid: "27156",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2059,7 +2061,9 @@ const spec_post = {
     duplicate_of_id: {
       codec: TYPES.uuid,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:insert -attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -2068,7 +2072,9 @@ const spec_post = {
     cluster_id: {
       codec: TYPES.uuid,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:insert -attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -2085,7 +2091,7 @@ const spec_post = {
     }
   },
   extensions: {
-    oid: "24190",
+    oid: "26898",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2251,7 +2257,7 @@ const spec_project = {
     }
   },
   extensions: {
-    oid: "24201",
+    oid: "26909",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -4841,9 +4847,6 @@ function VoteInput_weightApply(obj, val, info) {
   obj.set("weight", bakedInputRuntime(info.schema, info.field.type, val));
 }
 const CreateAttachmentPayload_attachmentEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(otherSource_attachmentPgResource, attachmentUniques[0].attributes, $mutation, fieldArgs);
-function AttachmentInput_storageKeyApply(obj, val, info) {
-  obj.set("storage_key", bakedInputRuntime(info.schema, info.field.type, val));
-}
 function AttachmentInput_mimeTypeApply(obj, val, info) {
   obj.set("mime_type", bakedInputRuntime(info.schema, info.field.type, val));
 }
@@ -4915,12 +4918,6 @@ function PostInput_sentimentApply(obj, val, info) {
 }
 function PostInput_aiTagsApply(obj, val, info) {
   obj.set("ai_tags", bakedInputRuntime(info.schema, info.field.type, val));
-}
-function PostInput_duplicateOfIdApply(obj, val, info) {
-  obj.set("duplicate_of_id", bakedInputRuntime(info.schema, info.field.type, val));
-}
-function PostInput_clusterIdApply(obj, val, info) {
-  obj.set("cluster_id", bakedInputRuntime(info.schema, info.field.type, val));
 }
 function PostInput_shippedAtApply(obj, val, info) {
   obj.set("shipped_at", bakedInputRuntime(info.schema, info.field.type, val));
@@ -5125,6 +5122,20 @@ const planWrapper5 = (plan, _, fieldArgs) => {
           }
         });
       if (!post) throw Error("Post does not exist");
+      const parentId = input.parentId;
+      if (parentId) {
+        if (!(await db.query.comments.findFirst({
+          where(table, {
+            and,
+            eq
+          }) {
+            return and(eq(table.id, parentId), eq(table.postId, post.id));
+          },
+          columns: {
+            id: !0
+          }
+        }))) throw Error("Parent comment not found");
+      }
       const comments = await db.query.comments.findMany({
         where(table, {
           eq
@@ -5357,6 +5368,8 @@ const planWrapper9 = (plan, _, fieldArgs) => {
     $observer = context().get("observer");
   sideEffect([$userId, $observer], async ([userId, observer]) => {
     if (!observer) throw Error("Unauthorized");
+    throw Error("Unauthorized");
+    if (userId !== observer.id) throw Error("Insufficient permissions");
   });
   return plan();
 };
@@ -5375,7 +5388,10 @@ const planWrapper10 = (plan, _, fieldArgs) => {
     if (!observer) throw Error("Unauthorized");
     let organizationId;
     {
-      const projectId = input.projectId,
+      const {
+          projectId,
+          statusTemplateId
+        } = input,
         project = await db.query.projects.findFirst({
           where(table, {
             eq
@@ -5385,6 +5401,10 @@ const planWrapper10 = (plan, _, fieldArgs) => {
         });
       if (!project) throw Error("Project not found");
       organizationId = project.organizationId;
+      if (!(await isOrganizationStatusTemplate(db, {
+        statusTemplateId,
+        organizationId
+      }))) throw Error("Invalid status");
     }
     if (!(await checkPermission(observer.identityProviderId, "organization", organizationId, "admin"))) throw Error("Insufficient permissions");
   });
@@ -5633,17 +5653,24 @@ const planWrapper16 = (plan, _, fieldArgs) => {
   sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
     if (!observer) throw Error("Unauthorized");
     {
-      const postId = input.postId,
-        post = await db.query.posts.findFirst({
-          where(table, {
-            eq
-          }) {
-            return eq(table.id, postId);
-          },
-          with: {
-            project: !0
-          }
-        });
+      const {
+        postId,
+        userId,
+        storageKey
+      } = input;
+      if (userId !== observer.id) throw Error("Unauthorized");
+      const [root, subject, name, ...rest] = String(storageKey).split("/");
+      if (root !== "feedback" || subject?.toLowerCase() !== observer.identityProviderId.toLowerCase() || !name || rest.length > 0) throw Error("Invalid attachment");
+      const post = await db.query.posts.findFirst({
+        where(table, {
+          eq
+        }) {
+          return eq(table.id, postId);
+        },
+        with: {
+          project: !0
+        }
+      });
       if (!post) throw Error("Post does not exist");
       if (post.userId !== observer.id) {
         if (!(await checkPermission(observer.identityProviderId, "organization", post.project.organizationId, "admin"))) throw Error("Unauthorized");
@@ -18053,8 +18080,6 @@ input PostInput {
   source: String
   sentiment: String
   aiTags: JSON
-  duplicateOfId: UUID
-  clusterId: UUID
   shippedAt: Datetime
 }
 
@@ -18442,7 +18467,6 @@ Represents an update to a \`Attachment\`. Fields that are set will be updated.
 input AttachmentPatch {
   rowId: UUID
   url: String
-  storageKey: String
   mimeType: String
   fileSize: Int
   kind: String
@@ -18614,8 +18638,6 @@ input PostPatch {
   source: String
   sentiment: String
   aiTags: JSON
-  duplicateOfId: UUID
-  clusterId: UUID
   shippedAt: Datetime
 }
 
@@ -20718,6 +20740,10 @@ export const objects = {
           const postRef = await getPostRef(db, input.postId);
           if (!postRef) throw new GraphQLError("Post not found");
           if (!(await isOrganizationAdmin(observer.identityProviderId, postRef.organizationId))) throw new GraphQLError("Insufficient permissions");
+          if (input.statusTemplateId && !(await isOrganizationStatusTemplate(db, {
+            statusTemplateId: input.statusTemplateId,
+            organizationId: postRef.organizationId
+          }))) throw new GraphQLError("Invalid status");
           await changePostStatus(db, {
             postId: input.postId,
             statusTemplateId: input.statusTemplateId ?? null,
@@ -21327,6 +21353,19 @@ ${String(oldPlan64)}`);
           const [input, observer, db] = values;
           if (!observer) throw new GraphQLError("Unauthorized");
           if (!(await checkPermission(observer.identityProviderId, "organization", input.organizationId, "admin"))) throw new GraphQLError("Insufficient permissions");
+          if (input.projectId) {
+            if (!(await db.query.projects.findFirst({
+              where(table, {
+                and,
+                eq
+              }) {
+                return and(eq(table.id, input.projectId), eq(table.organizationId, input.organizationId));
+              },
+              columns: {
+                id: !0
+              }
+            }))) throw new GraphQLError("Project not found");
+          }
           const embedding = await embeddingProvider.embed(input.rawContent, {
             organizationId: input.organizationId,
             actorId: observer.identityProviderId
@@ -24458,7 +24497,9 @@ export const inputObjects = {
       mimeType: AttachmentInput_mimeTypeApply,
       postId: PostTagInput_postIdApply,
       rowId: PostTagInput_rowIdApply,
-      storageKey: AttachmentInput_storageKeyApply,
+      storageKey(obj, val, info) {
+        obj.set("storage_key", bakedInputRuntime(info.schema, info.field.type, val));
+      },
       url: ProjectLinkInput_urlApply,
       userId: ReactionInput_userIdApply,
       width: AttachmentInput_widthApply
@@ -24500,7 +24541,6 @@ export const inputObjects = {
       lqip: AttachmentInput_lqipApply,
       mimeType: AttachmentInput_mimeTypeApply,
       rowId: PostTagInput_rowIdApply,
-      storageKey: AttachmentInput_storageKeyApply,
       url: ProjectLinkInput_urlApply,
       width: AttachmentInput_widthApply
     }
@@ -25649,10 +25689,8 @@ export const inputObjects = {
     baked: createObjectAndApplyChildren,
     plans: {
       aiTags: PostInput_aiTagsApply,
-      clusterId: PostInput_clusterIdApply,
       createdAt: PostTagInput_createdAtApply,
       description: StatusTemplateInput_descriptionApply,
-      duplicateOfId: PostInput_duplicateOfIdApply,
       projectId: TagInput_projectIdApply,
       rowId: PostTagInput_rowIdApply,
       sentiment: PostInput_sentimentApply,
@@ -25683,10 +25721,8 @@ export const inputObjects = {
     baked: createObjectAndApplyChildren,
     plans: {
       aiTags: PostInput_aiTagsApply,
-      clusterId: PostInput_clusterIdApply,
       createdAt: PostTagInput_createdAtApply,
       description: StatusTemplateInput_descriptionApply,
-      duplicateOfId: PostInput_duplicateOfIdApply,
       rowId: PostTagInput_rowIdApply,
       sentiment: PostInput_sentimentApply,
       shippedAt: PostInput_shippedAtApply,

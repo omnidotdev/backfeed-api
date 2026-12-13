@@ -34,6 +34,15 @@ const SmartTagPlugin = jsonPgSmartTags({
           number: {
             tags: { behavior: "-attribute:insert -attribute:update" },
           },
+          // The duplicate and theme cluster are set by signal promotion, which
+          // looks them up in the post's own project. A client value was never
+          // checked, so it could point a post at another workspace's rows
+          duplicate_of_id: {
+            tags: { behavior: "-attribute:insert -attribute:update" },
+          },
+          cluster_id: {
+            tags: { behavior: "-attribute:insert -attribute:update" },
+          },
         },
       },
       signal: {
@@ -78,6 +87,9 @@ const SmartTagPlugin = jsonPgSmartTags({
         attribute: {
           user_id: { tags: { behavior: "-attribute:update" } },
           post_id: { tags: { behavior: "-attribute:update" } },
+          // Checked on create against the uploader's own prefix. Deleting an
+          // attachment deletes this object, so it must never be repointed
+          storage_key: { tags: { behavior: "-attribute:update" } },
         },
       },
       // A workspace's settings rows stay in that workspace and project: each

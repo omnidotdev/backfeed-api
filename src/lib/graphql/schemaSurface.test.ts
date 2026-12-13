@@ -178,9 +178,9 @@ describe("GraphQL schema surface", () => {
       TagPatch: ["projectId"],
       ProjectStatusConfigPatch: ["projectId", "statusTemplateId"],
       StatusTemplatePatch: ["organizationId"],
-      PostPatch: ["projectId", "userId"],
+      PostPatch: ["projectId", "userId", "duplicateOfId", "clusterId"],
       CommentPatch: ["postId", "parentId", "userId"],
-      AttachmentPatch: ["postId", "userId"],
+      AttachmentPatch: ["postId", "userId", "storageKey"],
       VotePatch: ["postId", "userId"],
       ReactionPatch: ["postId", "commentId", "userId"],
     };
@@ -195,5 +195,18 @@ describe("GraphQL schema surface", () => {
 
       for (const key of keys) expect(fields).not.toContain(key);
     }
+  });
+
+  test("no create can point a post at a duplicate or cluster", () => {
+    // Both are set by signal promotion from the post's own project
+    const post = schema.getType("PostInput");
+
+    if (!(post instanceof GraphQLInputObjectType))
+      throw new Error("no PostInput type");
+
+    const fields = Object.keys(post.getFields());
+
+    expect(fields).not.toContain("duplicateOfId");
+    expect(fields).not.toContain("clusterId");
   });
 });

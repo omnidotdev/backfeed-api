@@ -149,6 +149,21 @@ const SignalIngestionPlugin = makeExtendSchemaPlugin(() => ({
                   throw new GraphQLError("Insufficient permissions");
                 }
 
+                // A signal may only be routed to one of its own workspace's
+                // projects: promoting it would publish a post on that board
+                if (input.projectId) {
+                  const project = await db.query.projects.findFirst({
+                    // biome-ignore lint/suspicious/noExplicitAny: drizzle where callback
+                    where: (table: any, { and, eq }: any) =>
+                      and(
+                        eq(table.id, input.projectId),
+                        eq(table.organizationId, input.organizationId),
+                      ),
+                    columns: { id: true },
+                  });
+                  if (!project) throw new GraphQLError("Project not found");
+                }
+
                 // Embed through the gateway, billed to the workspace (null ->
                 // lexical fallback)
                 const embedding = await embeddingProvider.embed(

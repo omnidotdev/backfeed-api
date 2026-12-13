@@ -13,7 +13,8 @@ import type { MutationScope } from "./types";
 /**
  * Validate comment permissions via PDP.
  *
- * - Create: Any authenticated user (with tier limits)
+ * - Create: Any authenticated user (with tier limits), as themselves, replying
+ *   only within the same post
  * - Update: Author or admin+ on organization
  * - Delete: Author or admin+ on organization
  */
@@ -64,6 +65,18 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
             });
 
             if (!post) throw new Error("Post does not exist");
+
+            // A reply joins a thread on the same post only, so it can never
+            // surface under a comment on another workspace's board
+            const parentId = (input as InsertComment).parentId;
+            if (parentId) {
+              const parent = await db.query.comments.findFirst({
+                where: (table, { and, eq }) =>
+                  and(eq(table.id, parentId), eq(table.postId, post.id)),
+                columns: { id: true },
+              });
+              if (!parent) throw new Error("Parent comment not found");
+            }
 
             // Get comment count for this post
             const comments = await db.query.comments.findMany({
