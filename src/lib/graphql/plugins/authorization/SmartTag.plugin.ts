@@ -24,6 +24,9 @@ const SmartTagPlugin = jsonPgSmartTags({
           // Authorship is fixed at creation (the create path checks it is the
           // caller); an update must never re-attribute a post
           user_id: { tags: { behavior: "-attribute:update" } },
+          // The project is checked at creation only; an update must never move
+          // a post onto another workspace's board
+          project_id: { tags: { behavior: "-attribute:update" } },
           // `number` is a per-project sequential identifier assigned by the
           // `assign_post_number` BEFORE INSERT trigger, so it must not be part
           // of the create/update input (the column is NOT NULL with no default,
@@ -48,15 +51,58 @@ const SmartTagPlugin = jsonPgSmartTags({
         // read/query surface (the timeline) is unaffected.
         tags: { behavior: "-insert -update -delete" },
       },
-      // Authorship is fixed at creation; updates must never re-attribute
+      // Authorship and the parent row are fixed at creation, where they are
+      // checked; an update is authorized against the current parent only, so
+      // it must never re-attribute a row or move it under another parent
       comment: {
-        attribute: { user_id: { tags: { behavior: "-attribute:update" } } },
+        attribute: {
+          user_id: { tags: { behavior: "-attribute:update" } },
+          post_id: { tags: { behavior: "-attribute:update" } },
+          parent_id: { tags: { behavior: "-attribute:update" } },
+        },
       },
       vote: {
-        attribute: { user_id: { tags: { behavior: "-attribute:update" } } },
+        attribute: {
+          user_id: { tags: { behavior: "-attribute:update" } },
+          post_id: { tags: { behavior: "-attribute:update" } },
+        },
       },
       reaction: {
-        attribute: { user_id: { tags: { behavior: "-attribute:update" } } },
+        attribute: {
+          user_id: { tags: { behavior: "-attribute:update" } },
+          post_id: { tags: { behavior: "-attribute:update" } },
+          comment_id: { tags: { behavior: "-attribute:update" } },
+        },
+      },
+      attachment: {
+        attribute: {
+          user_id: { tags: { behavior: "-attribute:update" } },
+          post_id: { tags: { behavior: "-attribute:update" } },
+        },
+      },
+      // A workspace's settings rows stay in that workspace and project: each
+      // update checks the row's current workspace, so a new project or
+      // workspace in the patch would skip the check for the destination
+      project_link: {
+        attribute: {
+          project_id: { tags: { behavior: "-attribute:update" } },
+        },
+      },
+      tag: {
+        attribute: {
+          project_id: { tags: { behavior: "-attribute:update" } },
+        },
+      },
+      project_status_config: {
+        attribute: {
+          project_id: { tags: { behavior: "-attribute:update" } },
+          status_template_id: { tags: { behavior: "-attribute:update" } },
+        },
+      },
+      status_template: {
+        attribute: {
+          organization_id: { tags: { behavior: "-attribute:update" } },
+        },
       },
       warden_sync_queue: {
         // Durable retry queue for Warden tuple writes. The poller replays each

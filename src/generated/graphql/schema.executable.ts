@@ -129,7 +129,7 @@ const spec_postTag = {
     }
   },
   extensions: {
-    oid: "18075",
+    oid: "24551",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -211,7 +211,7 @@ const spec_postStatusChange = {
     }
   },
   extensions: {
-    oid: "18149",
+    oid: "24625",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -246,7 +246,9 @@ const spec_reaction = {
     post_id: {
       codec: TYPES.uuid,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -288,7 +290,9 @@ const spec_reaction = {
     comment_id: {
       codec: TYPES.uuid,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -296,7 +300,7 @@ const spec_reaction = {
     }
   },
   extensions: {
-    oid: "18116",
+    oid: "24592",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -328,7 +332,9 @@ const spec_tag = {
       codec: TYPES.uuid,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -377,7 +383,7 @@ const spec_tag = {
     }
   },
   extensions: {
-    oid: "18084",
+    oid: "24560",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -450,7 +456,7 @@ const notificationPreferenceCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "18174",
+    oid: "24650",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -494,7 +500,9 @@ const spec_comment = {
       codec: TYPES.uuid,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -515,7 +523,9 @@ const spec_comment = {
     parent_id: {
       codec: TYPES.uuid,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -545,7 +555,7 @@ const spec_comment = {
     }
   },
   extensions: {
-    oid: "17683",
+    oid: "24159",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -647,7 +657,7 @@ const spec_user = {
     }
   },
   extensions: {
-    oid: "17773",
+    oid: "24249",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -679,7 +689,9 @@ const spec_projectStatusConfig = {
       codec: TYPES.uuid,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -689,7 +701,9 @@ const spec_projectStatusConfig = {
       codec: TYPES.uuid,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -755,7 +769,7 @@ const spec_projectStatusConfig = {
     }
   },
   extensions: {
-    oid: "17747",
+    oid: "24223",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -787,7 +801,9 @@ const spec_projectLink = {
       codec: TYPES.uuid,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -847,7 +863,7 @@ const spec_projectLink = {
     }
   },
   extensions: {
-    oid: "17933",
+    oid: "24409",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -962,7 +978,7 @@ const notificationCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "18224",
+    oid: "24700",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -983,7 +999,7 @@ const voteTypeCodec = enumCodec({
   values: ["up", "down"],
   description: undefined,
   extensions: {
-    oid: "17666",
+    oid: "24142",
     pg: {
       serviceName: "main",
       schemaName: "public",
@@ -1011,7 +1027,9 @@ const spec_vote = {
       codec: TYPES.uuid,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -1074,7 +1092,7 @@ const spec_vote = {
     }
   },
   extensions: {
-    oid: "17789",
+    oid: "24265",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1194,7 +1212,7 @@ const spec_postReference = {
     }
   },
   extensions: {
-    oid: "18203",
+    oid: "24679",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1301,7 +1319,7 @@ const wardenSyncQueueCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17959",
+    oid: "24435",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1416,7 +1434,7 @@ const spec_signalCluster = {
     }
   },
   extensions: {
-    oid: "18028",
+    oid: "24504",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1452,7 +1470,9 @@ const spec_attachment = {
       codec: TYPES.uuid,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -1462,7 +1482,9 @@ const spec_attachment = {
       codec: TYPES.uuid,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -1557,7 +1579,7 @@ const spec_attachment = {
     }
   },
   extensions: {
-    oid: "18006",
+    oid: "24482",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1589,7 +1611,9 @@ const spec_statusTemplate = {
       codec: TYPES.uuid,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -1694,7 +1718,7 @@ const spec_statusTemplate = {
     }
   },
   extensions: {
-    oid: "17760",
+    oid: "24236",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1868,7 +1892,7 @@ const spec_signal = {
     }
   },
   extensions: {
-    oid: "17972",
+    oid: "24448",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1922,7 +1946,9 @@ const spec_post = {
       codec: TYPES.uuid,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -2059,7 +2085,7 @@ const spec_post = {
     }
   },
   extensions: {
-    oid: "17714",
+    oid: "24190",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2225,7 +2251,7 @@ const spec_project = {
     }
   },
   extensions: {
-    oid: "17725",
+    oid: "24201",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -4748,9 +4774,6 @@ function ReactionInput_userIdApply(obj, val, info) {
 function ReactionInput_emojiApply(obj, val, info) {
   obj.set("emoji", bakedInputRuntime(info.schema, info.field.type, val));
 }
-function ReactionInput_commentIdApply(obj, val, info) {
-  obj.set("comment_id", bakedInputRuntime(info.schema, info.field.type, val));
-}
 const CreateTagPayload_tagEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(otherSource_tagPgResource, tagUniques[0].attributes, $mutation, fieldArgs);
 function TagInput_projectIdApply(obj, val, info) {
   obj.set("project_id", bakedInputRuntime(info.schema, info.field.type, val));
@@ -4767,9 +4790,6 @@ function TagInput_updatedAtApply(obj, val, info) {
 const CreateCommentPayload_commentEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(otherSource_commentPgResource, commentUniques[0].attributes, $mutation, fieldArgs);
 function CommentInput_messageApply(obj, val, info) {
   obj.set("message", bakedInputRuntime(info.schema, info.field.type, val));
-}
-function CommentInput_parentIdApply(obj, val, info) {
-  obj.set("parent_id", bakedInputRuntime(info.schema, info.field.type, val));
 }
 const CreateUserPayload_userEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(otherSource_userPgResource, userUniques[0].attributes, $mutation, fieldArgs);
 function UserInput_identityProviderIdApply(obj, val, info) {
@@ -5750,18 +5770,14 @@ ${String(oldPlan23)}`);
 }
 const planWrapper20 = (plan, _, fieldArgs) => {
   const $result = plan(),
-    $input = fieldArgs.getRaw(["input", "project"]);
-  sideEffect([$result, $input], async ([result, input]) => {
-    if (!result) return;
+    $input = fieldArgs.getRaw(["input", "project"]),
+    $projectId = $result.get("result").get("id");
+  sideEffect([$projectId, $input], async ([projectId, input]) => {
+    if (!projectId) return;
     if (!isAuthzEnabled()) return;
     const {
-        organizationId
-      } = input,
-      projectId = result?.id;
-    if (!projectId) {
-      console.error("[AuthZ Sync] Project ID not found in result");
-      return;
-    }
+      organizationId
+    } = input;
     await writeTuples([{
       user: `organization:${organizationId}`,
       relation: "organization",
@@ -7949,22 +7965,26 @@ ${String(oldPlan73)}`);
   return $newPlan;
 }
 const planWrapper71 = (plan, _, fieldArgs) => {
-  const $result = plan(),
-    $projectId = fieldArgs.getRaw(["input", "rowId"]),
-    $db = context().get("db");
-  sideEffect([$result, $projectId, $db], async ([result, projectId, db]) => {
-    if (!result) return;
-    if (!isAuthzEnabled()) return;
-    const project = await db.query.projects.findFirst({
-      where(table, {
-        eq
-      }) {
-        return eq(table.id, projectId);
-      }
-    });
-    if (!project) return;
+  const $projectId = fieldArgs.getRaw(["input", "rowId"]),
+    $db = context().get("db"),
+    $organizationId = sideEffect([$projectId, $db], async ([projectId, db]) => {
+      if (!isAuthzEnabled()) return null;
+      return (await db.query.projects.findFirst({
+        where(table, {
+          eq
+        }) {
+          return eq(table.id, projectId);
+        },
+        columns: {
+          organizationId: !0
+        }
+      }))?.organizationId ?? null;
+    }),
+    $result = plan();
+  sideEffect([$result, $projectId, $organizationId], async ([result, projectId, organizationId]) => {
+    if (!result || !organizationId) return;
     await deleteTuples([{
-      user: `organization:${project.organizationId}`,
+      user: `organization:${organizationId}`,
       relation: "organization",
       object: `project:${projectId}`
     }]);
@@ -18081,10 +18101,8 @@ Represents an update to a \`Reaction\`. Fields that are set will be updated.
 """
 input ReactionPatch {
   rowId: UUID
-  postId: UUID
   emoji: String
   createdAt: Datetime
-  commentId: UUID
 }
 
 """The output of our update \`Tag\` mutation."""
@@ -18128,7 +18146,6 @@ input UpdateTagInput {
 """Represents an update to a \`Tag\`. Fields that are set will be updated."""
 input TagPatch {
   rowId: UUID
-  projectId: UUID
   name: String
   color: String
   createdAt: Datetime
@@ -18179,8 +18196,6 @@ Represents an update to a \`Comment\`. Fields that are set will be updated.
 input CommentPatch {
   rowId: UUID
   message: String
-  postId: UUID
-  parentId: UUID
   createdAt: Datetime
   updatedAt: Datetime
 }
@@ -18278,8 +18293,6 @@ Represents an update to a \`ProjectStatusConfig\`. Fields that are set will be u
 """
 input ProjectStatusConfigPatch {
   rowId: UUID
-  projectId: UUID
-  statusTemplateId: UUID
   customColor: String
   customDescription: String
   isEnabled: Boolean
@@ -18331,7 +18344,6 @@ Represents an update to a \`ProjectLink\`. Fields that are set will be updated.
 """
 input ProjectLinkPatch {
   rowId: UUID
-  projectId: UUID
   url: String
   title: String
   order: Int
@@ -18380,7 +18392,6 @@ input UpdateVoteInput {
 """Represents an update to a \`Vote\`. Fields that are set will be updated."""
 input VotePatch {
   rowId: UUID
-  postId: UUID
   voteType: VoteType
   createdAt: Datetime
   updatedAt: Datetime
@@ -18430,8 +18441,6 @@ Represents an update to a \`Attachment\`. Fields that are set will be updated.
 """
 input AttachmentPatch {
   rowId: UUID
-  postId: UUID
-  userId: UUID
   url: String
   storageKey: String
   mimeType: String
@@ -18486,7 +18495,6 @@ Represents an update to a \`StatusTemplate\`. Fields that are set will be update
 """
 input StatusTemplatePatch {
   rowId: UUID
-  organizationId: UUID
   name: String
   displayName: String
   color: String
@@ -18599,7 +18607,6 @@ input PostPatch {
   rowId: UUID
   title: String
   description: String
-  projectId: UUID
   statusTemplateId: UUID
   statusUpdatedAt: Datetime
   createdAt: Datetime
@@ -24492,11 +24499,9 @@ export const inputObjects = {
       kind: AttachmentInput_kindApply,
       lqip: AttachmentInput_lqipApply,
       mimeType: AttachmentInput_mimeTypeApply,
-      postId: PostTagInput_postIdApply,
       rowId: PostTagInput_rowIdApply,
       storageKey: AttachmentInput_storageKeyApply,
       url: ProjectLinkInput_urlApply,
-      userId: ReactionInput_userIdApply,
       width: AttachmentInput_widthApply
     }
   },
@@ -24844,7 +24849,9 @@ export const inputObjects = {
     plans: {
       createdAt: PostTagInput_createdAtApply,
       message: CommentInput_messageApply,
-      parentId: CommentInput_parentIdApply,
+      parentId(obj, val, info) {
+        obj.set("parent_id", bakedInputRuntime(info.schema, info.field.type, val));
+      },
       postId: PostTagInput_postIdApply,
       rowId: PostTagInput_rowIdApply,
       updatedAt: TagInput_updatedAtApply,
@@ -24856,8 +24863,6 @@ export const inputObjects = {
     plans: {
       createdAt: PostTagInput_createdAtApply,
       message: CommentInput_messageApply,
-      parentId: CommentInput_parentIdApply,
-      postId: PostTagInput_postIdApply,
       rowId: PostTagInput_rowIdApply,
       updatedAt: TagInput_updatedAtApply
     }
@@ -25682,7 +25687,6 @@ export const inputObjects = {
       createdAt: PostTagInput_createdAtApply,
       description: StatusTemplateInput_descriptionApply,
       duplicateOfId: PostInput_duplicateOfIdApply,
-      projectId: TagInput_projectIdApply,
       rowId: PostTagInput_rowIdApply,
       sentiment: PostInput_sentimentApply,
       shippedAt: PostInput_shippedAtApply,
@@ -26944,7 +26948,6 @@ export const inputObjects = {
     plans: {
       createdAt: PostTagInput_createdAtApply,
       order: ProjectLinkInput_orderApply,
-      projectId: TagInput_projectIdApply,
       rowId: PostTagInput_rowIdApply,
       title: ProjectLinkInput_titleApply,
       updatedAt: TagInput_updatedAtApply,
@@ -27250,10 +27253,8 @@ export const inputObjects = {
       customDescription: ProjectStatusConfigInput_customDescriptionApply,
       isDefault: ProjectStatusConfigInput_isDefaultApply,
       isEnabled: ProjectStatusConfigInput_isEnabledApply,
-      projectId: TagInput_projectIdApply,
       rowId: PostTagInput_rowIdApply,
-      sortOrder: ProjectStatusConfigInput_sortOrderApply,
-      statusTemplateId: ProjectStatusConfigInput_statusTemplateIdApply
+      sortOrder: ProjectStatusConfigInput_sortOrderApply
     }
   },
   ProjectStatusConfigStddevPopulationAggregateFilter: {
@@ -27494,7 +27495,9 @@ export const inputObjects = {
   ReactionInput: {
     baked: createObjectAndApplyChildren,
     plans: {
-      commentId: ReactionInput_commentIdApply,
+      commentId(obj, val, info) {
+        obj.set("comment_id", bakedInputRuntime(info.schema, info.field.type, val));
+      },
       createdAt: PostTagInput_createdAtApply,
       emoji: ReactionInput_emojiApply,
       postId: PostTagInput_postIdApply,
@@ -27505,10 +27508,8 @@ export const inputObjects = {
   ReactionPatch: {
     baked: createObjectAndApplyChildren,
     plans: {
-      commentId: ReactionInput_commentIdApply,
       createdAt: PostTagInput_createdAtApply,
       emoji: ReactionInput_emojiApply,
-      postId: PostTagInput_postIdApply,
       rowId: PostTagInput_rowIdApply
     }
   },
@@ -28371,7 +28372,6 @@ export const inputObjects = {
       displayName: StatusTemplateInput_displayNameApply,
       keywordRole: StatusTemplateInput_keywordRoleApply,
       name: TagInput_nameApply,
-      organizationId: StatusTemplateInput_organizationIdApply,
       rowId: PostTagInput_rowIdApply,
       showOnBoard: StatusTemplateInput_showOnBoardApply,
       showOnRoadmap: StatusTemplateInput_showOnRoadmapApply,
@@ -28700,7 +28700,6 @@ export const inputObjects = {
       color: TagInput_colorApply,
       createdAt: PostTagInput_createdAtApply,
       name: TagInput_nameApply,
-      projectId: TagInput_projectIdApply,
       rowId: PostTagInput_rowIdApply,
       updatedAt: TagInput_updatedAtApply
     }
@@ -29441,7 +29440,6 @@ export const inputObjects = {
     baked: createObjectAndApplyChildren,
     plans: {
       createdAt: PostTagInput_createdAtApply,
-      postId: PostTagInput_postIdApply,
       rowId: PostTagInput_rowIdApply,
       updatedAt: TagInput_updatedAtApply,
       voteType: VoteInput_voteTypeApply,

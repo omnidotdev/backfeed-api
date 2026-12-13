@@ -9863,10 +9863,8 @@ Represents an update to a `Reaction`. Fields that are set will be updated.
 """
 input ReactionPatch {
   rowId: UUID
-  postId: UUID
   emoji: String
   createdAt: Datetime
-  commentId: UUID
 }
 
 """The output of our update `Tag` mutation."""
@@ -9910,7 +9908,6 @@ input UpdateTagInput {
 """Represents an update to a `Tag`. Fields that are set will be updated."""
 input TagPatch {
   rowId: UUID
-  projectId: UUID
   name: String
   color: String
   createdAt: Datetime
@@ -9961,8 +9958,6 @@ Represents an update to a `Comment`. Fields that are set will be updated.
 input CommentPatch {
   rowId: UUID
   message: String
-  postId: UUID
-  parentId: UUID
   createdAt: Datetime
   updatedAt: Datetime
 }
@@ -10060,8 +10055,6 @@ Represents an update to a `ProjectStatusConfig`. Fields that are set will be upd
 """
 input ProjectStatusConfigPatch {
   rowId: UUID
-  projectId: UUID
-  statusTemplateId: UUID
   customColor: String
   customDescription: String
   isEnabled: Boolean
@@ -10113,7 +10106,6 @@ Represents an update to a `ProjectLink`. Fields that are set will be updated.
 """
 input ProjectLinkPatch {
   rowId: UUID
-  projectId: UUID
   url: String
   title: String
   order: Int
@@ -10162,7 +10154,6 @@ input UpdateVoteInput {
 """Represents an update to a `Vote`. Fields that are set will be updated."""
 input VotePatch {
   rowId: UUID
-  postId: UUID
   voteType: VoteType
   createdAt: Datetime
   updatedAt: Datetime
@@ -10212,8 +10203,6 @@ Represents an update to a `Attachment`. Fields that are set will be updated.
 """
 input AttachmentPatch {
   rowId: UUID
-  postId: UUID
-  userId: UUID
   url: String
   storageKey: String
   mimeType: String
@@ -10268,7 +10257,6 @@ Represents an update to a `StatusTemplate`. Fields that are set will be updated.
 """
 input StatusTemplatePatch {
   rowId: UUID
-  organizationId: UUID
   name: String
   displayName: String
   color: String
@@ -10381,7 +10369,6 @@ input PostPatch {
   rowId: UUID
   title: String
   description: String
-  projectId: UUID
   statusTemplateId: UUID
   statusUpdatedAt: Datetime
   createdAt: Datetime
