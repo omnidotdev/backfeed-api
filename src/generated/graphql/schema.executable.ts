@@ -129,7 +129,7 @@ const spec_postTag = {
     }
   },
   extensions: {
-    oid: "19552",
+    oid: "18075",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -211,7 +211,7 @@ const spec_postStatusChange = {
     }
   },
   extensions: {
-    oid: "19640",
+    oid: "18149",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -296,7 +296,7 @@ const spec_reaction = {
     }
   },
   extensions: {
-    oid: "19602",
+    oid: "18116",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -377,7 +377,7 @@ const spec_tag = {
     }
   },
   extensions: {
-    oid: "19565",
+    oid: "18084",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -450,7 +450,7 @@ const notificationPreferenceCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "19668",
+    oid: "18174",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -545,7 +545,7 @@ const spec_comment = {
     }
   },
   extensions: {
-    oid: "19061",
+    oid: "17683",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -596,7 +596,9 @@ const spec_user = {
       codec: TYPES.text,
       notNull: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-filterBy -orderBy"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -645,7 +647,7 @@ const spec_user = {
     }
   },
   extensions: {
-    oid: "19193",
+    oid: "17773",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -753,7 +755,7 @@ const spec_projectStatusConfig = {
     }
   },
   extensions: {
-    oid: "19157",
+    oid: "17747",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -845,7 +847,7 @@ const spec_projectLink = {
     }
   },
   extensions: {
-    oid: "19374",
+    oid: "17933",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -960,7 +962,7 @@ const notificationCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "19734",
+    oid: "18224",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -981,7 +983,7 @@ const voteTypeCodec = enumCodec({
   values: ["up", "down"],
   description: undefined,
   extensions: {
-    oid: "19044",
+    oid: "17666",
     pg: {
       serviceName: "main",
       schemaName: "public",
@@ -1072,7 +1074,7 @@ const spec_vote = {
     }
   },
   extensions: {
-    oid: "19214",
+    oid: "17789",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1192,7 +1194,7 @@ const spec_postReference = {
     }
   },
   extensions: {
-    oid: "19705",
+    oid: "18203",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1299,7 +1301,7 @@ const wardenSyncQueueCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "19408",
+    oid: "17959",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1414,7 +1416,7 @@ const spec_signalCluster = {
     }
   },
   extensions: {
-    oid: "19499",
+    oid: "18028",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1555,7 +1557,7 @@ const spec_attachment = {
     }
   },
   extensions: {
-    oid: "19469",
+    oid: "18006",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1692,7 +1694,7 @@ const spec_statusTemplate = {
     }
   },
   extensions: {
-    oid: "19174",
+    oid: "17760",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1866,7 +1868,7 @@ const spec_signal = {
     }
   },
   extensions: {
-    oid: "19428",
+    oid: "17972",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2057,7 +2059,7 @@ const spec_post = {
     }
   },
   extensions: {
-    oid: "19107",
+    oid: "17714",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2223,7 +2225,7 @@ const spec_project = {
     }
   },
   extensions: {
-    oid: "19124",
+    oid: "17725",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2419,7 +2421,7 @@ const userUniques = [{
   extensions: {
     tags: {
       __proto__: null,
-      behavior: ["-update", "-delete"]
+      behavior: "-*"
     }
   }
 }, {
@@ -4516,6 +4518,7 @@ const ProjectStatusConfigOrderBy_SORT_ORDER_DESCApply = queryBuilder => {
     direction: "DESC"
   });
 };
+const visibleEmail = (userId, email, observer) => observer?.id !== void 0 && observer.id === userId && typeof email === "string" ? email : null;
 const CommentCondition_postIdApply = ($condition, val) => applyAttributeCondition("post_id", TYPES.uuid, $condition, val);
 const CommentOrderBy_POST_ID_ASCApply = queryBuilder => {
   queryBuilder.orderBy({
@@ -9934,9 +9937,6 @@ input UserFilter {
   """Filter by the object’s \`username\` field."""
   username: StringFilter
 
-  """Filter by the object’s \`email\` field."""
-  email: StringFilter
-
   """Filter by the object’s \`createdAt\` field."""
   createdAt: DatetimeFilter
 
@@ -12648,7 +12648,7 @@ type User {
   rowId: UUID!
   identityProviderId: UUID!
   username: String
-  email: String!
+  email: String
   createdAt: Datetime!
   updatedAt: Datetime!
   name: String!
@@ -16220,9 +16220,6 @@ input UserCondition {
   """Checks for equality with the object’s \`username\` field."""
   username: String
 
-  """Checks for equality with the object’s \`email\` field."""
-  email: String
-
   """Checks for equality with the object’s \`createdAt\` field."""
   createdAt: Datetime
 
@@ -16247,8 +16244,6 @@ enum UserOrderBy {
   IDENTITY_PROVIDER_ID_DESC
   USERNAME_ASC
   USERNAME_DESC
-  EMAIL_ASC
-  EMAIL_DESC
   CREATED_AT_ASC
   CREATED_AT_DESC
   UPDATED_AT_ASC
@@ -19182,9 +19177,6 @@ type Query implements Node {
   user(rowId: UUID!): User
 
   """Get a single \`User\`."""
-  userByEmail(email: String!): User
-
-  """Get a single \`User\`."""
   userByIdentityProviderId(identityProviderId: UUID!): User
 
   """Get a single \`User\`."""
@@ -20642,13 +20634,6 @@ export const objects = {
       }) {
         return otherSource_userPgResource.get({
           id: $rowId
-        });
-      },
-      userByEmail(_$root, {
-        $email
-      }) {
-        return otherSource_userPgResource.get({
-          email: $email
         });
       },
       userByIdentityProviderId(_$root, {
@@ -23878,6 +23863,9 @@ ${String(oldPlan40)}`);
         }
       },
       createdAt: PostTag_createdAtPlan,
+      email($user) {
+        return lambda([$user.get("id"), $user.get("email"), context().get("observer")], ([userId, email, observer]) => visibleEmail(userId, email, observer), !0);
+      },
       identityProviderId($record) {
         return $record.get("identity_provider_id");
       },
@@ -28797,9 +28785,6 @@ export const inputObjects = {
         return applyAttributeCondition("avatar_url", TYPES.text, $condition, val);
       },
       createdAt: PostCondition_createdAtApply,
-      email($condition, val) {
-        return applyAttributeCondition("email", TYPES.text, $condition, val);
-      },
       identityProviderId($condition, val) {
         return applyAttributeCondition("identity_provider_id", TYPES.uuid, $condition, val);
       },
@@ -28867,9 +28852,6 @@ export const inputObjects = {
       },
       createdAt(queryBuilder, value) {
         return pgConnectionFilterApplyAttribute("createdAt", "created_at", spec_user.attributes.created_at, queryBuilder, value);
-      },
-      email(queryBuilder, value) {
-        return pgConnectionFilterApplyAttribute("email", "email", spec_user.attributes.email, queryBuilder, value);
       },
       identityProviderId(queryBuilder, value) {
         return pgConnectionFilterApplyAttribute("identityProviderId", "identity_provider_id", spec_user.attributes.identity_provider_id, queryBuilder, value);
@@ -33340,20 +33322,6 @@ export const enums = {
       },
       CREATED_AT_ASC: PostOrderBy_CREATED_AT_ASCApply,
       CREATED_AT_DESC: PostOrderBy_CREATED_AT_DESCApply,
-      EMAIL_ASC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "email",
-          direction: "ASC"
-        });
-        queryBuilder.setOrderIsUnique();
-      },
-      EMAIL_DESC(queryBuilder) {
-        queryBuilder.orderBy({
-          attribute: "email",
-          direction: "DESC"
-        });
-        queryBuilder.setOrderIsUnique();
-      },
       IDENTITY_PROVIDER_ID_ASC(queryBuilder) {
         queryBuilder.orderBy({
           attribute: "identity_provider_id",
