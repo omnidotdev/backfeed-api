@@ -8,6 +8,7 @@ import { context, sideEffect } from "postgraphile/grafast";
 import { wrapPlans } from "postgraphile/utils";
 
 import { FEATURE_KEYS, billingBypassOrgIds, isWithinLimit } from "./constants";
+import { isVisibleTo, memberOrganizationIds } from "./projectVisibility";
 
 import type { InsertPost } from "lib/db/schema";
 import type { PlanWrapperFn } from "postgraphile/utils";
@@ -16,8 +17,9 @@ import type { MutationScope } from "./types";
 /**
  * Validate post permissions via PDP.
  *
- * - Create: Any authenticated user (with tier limits); only admin+ may file a
- *   post into a status other than the project's default
+ * - Create: Any authenticated user (with tier limits), on a private project
+ *   only a member of its workspace; only admin+ may file a post into a status
+ *   other than the project's default
  * - Update: Author or admin+ on organization; changing the status is admin+
  * - Delete: Author or admin+ on organization
  */
@@ -32,6 +34,8 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
       isWithinLimit,
       isOrganizationStatusTemplate,
       resolveDefaultStatusTemplateId,
+      isVisibleTo,
+      memberOrganizationIds,
       propName,
       scope,
     ): PlanWrapperFn =>
@@ -42,11 +46,12 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
         const $patch =
           scope === "update" ? fieldArgs.getRaw(["input", "patch"]) : $input;
         const $observer = context().get("observer");
+        const $organizations = context().get("organizations");
         const $db = context().get("db");
 
         sideEffect(
-          [$input, $patch, $observer, $db],
-          async ([input, patch, observer, db]) => {
+          [$input, $patch, $observer, $organizations, $db],
+          async ([input, patch, observer, organizations, db]) => {
             if (!observer) throw new Error("Unauthorized");
 
             const isAdmin = (organizationId: string) =>
@@ -68,7 +73,15 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
                 where: (table, { eq }) => eq(table.id, post.projectId),
               });
 
-              if (!project) throw new Error("Project not found");
+              // A private project takes posts from its workspace only
+              if (
+                !project ||
+                !isVisibleTo(
+                  project,
+                  memberOrganizationIds(observer, organizations),
+                )
+              )
+                throw new Error("Project not found");
 
               // a post may only carry its own organization's status, and only
               // admins may file it anywhere but the project's default status
@@ -168,6 +181,8 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
       isWithinLimit,
       isOrganizationStatusTemplate,
       resolveDefaultStatusTemplateId,
+      isVisibleTo,
+      memberOrganizationIds,
       propName,
       scope,
     ],
@@ -176,7 +191,8 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
 /**
  * Authorization plugin for posts.
  *
- * - Create: Any authenticated user (with tier limits); non-default status is admin+
+ * - Create: Any authenticated user (with tier limits), a member on a private
+ *   project; non-default status is admin+
  * - Update: Author or admin+; status changes are admin+
  * - Delete: Author or admin+
  */
