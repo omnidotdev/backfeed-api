@@ -1,6 +1,18 @@
 import { jsonPgSmartTags } from "postgraphile/utils";
 
 /**
+ * Users and statuses are readable by anyone, while the rows pointing at them
+ * may sit in a private project. A relation filter or a related-aggregate sort
+ * from the readable side runs its own subquery, which the project visibility
+ * check (ProjectVisibility.plugin) does not reach, so `users(filter: { posts:
+ * { some: ... } })` could test a private post's title. Drop those backward
+ * filters and sorts; the forward ones (e.g. a post's status) stay
+ */
+const noFilterFromReadableParent = {
+  tags: { backwardBehavior: "-filterBy -manyRelation:aggregates:orderBy" },
+};
+
+/**
  * Smart tag plugin, which controls Postgraphile API surface emission.
  * @see https://postgraphile.org/postgraphile/5/pg-smart-tags
  */
@@ -20,6 +32,11 @@ const SmartTagPlugin = jsonPgSmartTags({
         },
       },
       post: {
+        constraint: {
+          post_user_id_user_id_fk: noFilterFromReadableParent,
+          post_status_template_id_status_template_id_fk:
+            noFilterFromReadableParent,
+        },
         attribute: {
           // Authorship is fixed at creation (the create path checks it is the
           // caller); an update must never re-attribute a post
@@ -46,6 +63,9 @@ const SmartTagPlugin = jsonPgSmartTags({
         },
       },
       signal: {
+        constraint: {
+          signal_user_id_user_id_fk: noFilterFromReadableParent,
+        },
         // Signals are written only through the controlled `ingestSignal` /
         // `promoteSignalToPost` mutations (see SignalIngestion.plugin), which run
         // triage and enforce the no-auto-publish guardrail. The raw auto-CRUD
@@ -54,6 +74,12 @@ const SmartTagPlugin = jsonPgSmartTags({
         tags: { behavior: "-insert -update -delete" },
       },
       post_status_change: {
+        constraint: {
+          post_status_change_changed_by_id_user_id_fk:
+            noFilterFromReadableParent,
+          post_status_change_to_status_template_id_status_template_id_fk:
+            noFilterFromReadableParent,
+        },
         // The status timeline is append-only and written server-side by the
         // PostStatusHistory plugin on `updatePost`. Disable the raw auto-CRUD
         // mutations so clients cannot forge or tamper with history; the
@@ -64,6 +90,9 @@ const SmartTagPlugin = jsonPgSmartTags({
       // checked; an update is authorized against the current parent only, so
       // it must never re-attribute a row or move it under another parent
       comment: {
+        constraint: {
+          comment_user_id_user_id_fk: noFilterFromReadableParent,
+        },
         attribute: {
           user_id: { tags: { behavior: "-attribute:update" } },
           post_id: { tags: { behavior: "-attribute:update" } },
@@ -71,12 +100,18 @@ const SmartTagPlugin = jsonPgSmartTags({
         },
       },
       vote: {
+        constraint: {
+          vote_user_id_user_id_fk: noFilterFromReadableParent,
+        },
         attribute: {
           user_id: { tags: { behavior: "-attribute:update" } },
           post_id: { tags: { behavior: "-attribute:update" } },
         },
       },
       reaction: {
+        constraint: {
+          reaction_user_id_user_id_fk: noFilterFromReadableParent,
+        },
         attribute: {
           user_id: { tags: { behavior: "-attribute:update" } },
           post_id: { tags: { behavior: "-attribute:update" } },
@@ -84,6 +119,9 @@ const SmartTagPlugin = jsonPgSmartTags({
         },
       },
       attachment: {
+        constraint: {
+          attachment_user_id_user_id_fk: noFilterFromReadableParent,
+        },
         attribute: {
           user_id: { tags: { behavior: "-attribute:update" } },
           post_id: { tags: { behavior: "-attribute:update" } },
@@ -106,6 +144,10 @@ const SmartTagPlugin = jsonPgSmartTags({
         },
       },
       project_status_config: {
+        constraint: {
+          project_status_config_status_template_id_status_template_id_fk:
+            noFilterFromReadableParent,
+        },
         attribute: {
           project_id: { tags: { behavior: "-attribute:update" } },
           status_template_id: { tags: { behavior: "-attribute:update" } },

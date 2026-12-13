@@ -10,6 +10,7 @@ import {
   ProjectLinkPlugin,
   ProjectPlugin,
   ProjectStatusConfigPlugin,
+  ProjectVisibilityPlugin,
   ReactionPlugin,
   SmartTagPlugin,
   StatusTemplatePlugin,
@@ -74,6 +75,9 @@ const preset: GraphileConfig.Preset = {
     PgVectorPlugin,
     // Observer query plugin (returns current authenticated user)
     observerPlugin,
+    // A private project and everything under it is readable by its workspace
+    // only (adds the check to every select of a project-scoped table)
+    ProjectVisibilityPlugin,
     // Authorization plugins (pre-mutation validation)
     PrimaryKeyMutationsOnlyPlugin,
     UserPlugin,

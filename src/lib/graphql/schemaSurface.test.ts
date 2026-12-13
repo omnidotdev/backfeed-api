@@ -18,8 +18,10 @@ import type { SchemaSurfacePolicy } from "@omnidotdev/providers/graphql-surface"
  * Reviewed GraphQL surface (shared guard from @omnidotdev/providers).
  *
  * Every root field is listed with what authorizes it. Board content (projects,
- * posts, comments, votes, statuses) is public by design; generated writes are
- * validated by the per-entity authorization plugins; internal tables
+ * posts, comments, votes, statuses) is public by design on a public project
+ * and readable only by its workspace on a private one (ProjectVisibility
+ * plugin); generated writes are validated by the per-entity authorization
+ * plugins; internal tables
  * (warden_sync_queue, notifications) are not in the schema. A new field fails
  * here until it is reviewed
  */
