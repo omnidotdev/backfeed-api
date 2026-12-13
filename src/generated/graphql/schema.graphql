@@ -9815,8 +9815,6 @@ input PostInput {
   source: String
   sentiment: String
   aiTags: JSON
-  duplicateOfId: UUID
-  clusterId: UUID
   shippedAt: Datetime
 }
 
@@ -10204,7 +10202,6 @@ Represents an update to a `Attachment`. Fields that are set will be updated.
 input AttachmentPatch {
   rowId: UUID
   url: String
-  storageKey: String
   mimeType: String
   fileSize: Int
   kind: String
@@ -10376,8 +10373,6 @@ input PostPatch {
   source: String
   sentiment: String
   aiTags: JSON
-  duplicateOfId: UUID
-  clusterId: UUID
   shippedAt: Datetime
 }
 

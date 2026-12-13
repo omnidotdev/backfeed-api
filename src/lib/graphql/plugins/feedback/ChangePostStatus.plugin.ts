@@ -15,6 +15,7 @@ import { EXPORTABLE } from "graphile-export";
 import { GraphQLError } from "graphql";
 import { isOrganizationAdmin } from "lib/authz";
 import { changePostStatus, getPostRef } from "lib/feedback/changeStatus";
+import { isOrganizationStatusTemplate } from "lib/feedback/defaultStatus";
 import { markPostShipped } from "lib/feedback/shipped";
 import { notifyStatusChangeInApp } from "lib/notifications/center";
 import { notifyStatusChange } from "lib/notifications/notify";
@@ -55,6 +56,7 @@ const ChangePostStatusPlugin = makeExtendSchemaPlugin(() => ({
           events,
           getPostRef,
           isOrganizationAdmin,
+          isOrganizationStatusTemplate,
           lambda,
           markPostShipped,
           notifications,
@@ -84,6 +86,17 @@ const ChangePostStatusPlugin = makeExtendSchemaPlugin(() => ({
                 );
                 if (!allowed) {
                   throw new GraphQLError("Insufficient permissions");
+                }
+
+                // A post may only carry its own workspace's status
+                if (
+                  input.statusTemplateId &&
+                  !(await isOrganizationStatusTemplate(db, {
+                    statusTemplateId: input.statusTemplateId,
+                    organizationId: postRef.organizationId,
+                  }))
+                ) {
+                  throw new GraphQLError("Invalid status");
                 }
 
                 await changePostStatus(db, {
@@ -160,6 +173,7 @@ const ChangePostStatusPlugin = makeExtendSchemaPlugin(() => ({
           events,
           getPostRef,
           isOrganizationAdmin,
+          isOrganizationStatusTemplate,
           lambda,
           markPostShipped,
           notifications,
