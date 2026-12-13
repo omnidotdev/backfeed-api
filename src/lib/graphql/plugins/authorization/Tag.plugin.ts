@@ -3,6 +3,8 @@ import { checkPermission } from "lib/authz";
 import { context, sideEffect } from "postgraphile/grafast";
 import { wrapPlans } from "postgraphile/utils";
 
+import { isPostVisible, memberOrganizationIds } from "./projectVisibility";
+
 import type { InsertTag } from "lib/db/schema";
 import type { PlanWrapperFn } from "postgraphile/utils";
 import type { MutationScope } from "./types";
@@ -68,58 +70,90 @@ const validateTagPermissions = (propName: string, scope: MutationScope) =>
 /**
  * Validate post tag assignment permissions.
  *
- * Assigning or unassigning a tag is allowed for any authenticated user.
+ * Assigning or unassigning a tag is allowed for any authenticated user, and
+ * on a private project for members of its workspace only.
  * The tag and post must belong to the same project.
  */
 const validatePostTagPermissions = (propName: string, scope: MutationScope) =>
   EXPORTABLE(
-    (context, sideEffect, propName, scope): PlanWrapperFn =>
+    (
+      context,
+      sideEffect,
+      isPostVisible,
+      memberOrganizationIds,
+      propName,
+      scope,
+    ): PlanWrapperFn =>
       (plan, _, fieldArgs) => {
         const $input = fieldArgs.getRaw(["input", propName]);
         const $observer = context().get("observer");
+        const $organizations = context().get("organizations");
         const $db = context().get("db");
 
-        sideEffect([$input, $observer, $db], async ([input, observer, db]) => {
-          if (!observer) throw new Error("Unauthorized");
+        sideEffect(
+          [$input, $observer, $organizations, $db],
+          async ([input, observer, organizations, db]) => {
+            if (!observer) throw new Error("Unauthorized");
 
-          if (scope === "create") {
-            const { postId, tagId } = input as {
-              postId: string;
-              tagId: string;
-            };
+            const organizationIds = memberOrganizationIds(
+              observer,
+              organizations,
+            );
 
-            const post = await db.query.posts.findFirst({
-              where: (table, { eq }) => eq(table.id, postId),
-            });
-            if (!post) throw new Error("Post not found");
+            if (scope === "create") {
+              const { postId, tagId } = input as {
+                postId: string;
+                tagId: string;
+              };
 
-            const tag = await db.query.tags.findFirst({
-              where: (table, { eq }) => eq(table.id, tagId),
-            });
-            if (!tag) throw new Error("Tag not found");
+              const post = await db.query.posts.findFirst({
+                where: (table, { eq }) => eq(table.id, postId),
+              });
+              if (!post) throw new Error("Post not found");
 
-            // Tag and post must belong to the same project
-            if (tag.projectId !== post.projectId) {
-              throw new Error("Tag does not belong to the post's project");
+              const tag = await db.query.tags.findFirst({
+                where: (table, { eq }) => eq(table.id, tagId),
+              });
+              if (!tag) throw new Error("Tag not found");
+
+              // Tag and post must belong to the same project
+              if (tag.projectId !== post.projectId) {
+                throw new Error("Tag does not belong to the post's project");
+              }
+
+              if (!(await isPostVisible(db, post.id, organizationIds)))
+                throw new Error("Post not found");
+            } else {
+              const postTag = await db.query.postTags.findFirst({
+                where: (table, { eq }) => eq(table.id, input),
+              });
+              if (
+                !postTag ||
+                !(await isPostVisible(db, postTag.postId, organizationIds))
+              )
+                throw new Error("Post tag not found");
             }
-          } else {
-            const postTag = await db.query.postTags.findFirst({
-              where: (table, { eq }) => eq(table.id, input),
-            });
-            if (!postTag) throw new Error("Post tag not found");
-          }
-        });
+          },
+        );
 
         return plan();
       },
-    [context, sideEffect, propName, scope],
+    [
+      context,
+      sideEffect,
+      isPostVisible,
+      memberOrganizationIds,
+      propName,
+      scope,
+    ],
   );
 
 /**
  * Authorization plugin for tags and post tag assignments.
  *
  * Tag management (create/update/delete) requires org admin.
- * Tag assignment (createPostTag/deletePostTag) is open to any authenticated user.
+ * Tag assignment (createPostTag/deletePostTag) is open to any authenticated
+ * user, and to members only on a private project.
  */
 const TagPlugin = wrapPlans({
   Mutation: {

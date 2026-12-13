@@ -56,7 +56,6 @@ const POLICY: SchemaSurfacePolicy = {
     statusTemplateByOrganizationIdAndName: "public feedback board read",
     signal: "custom field (PgVector.plugin)",
     project: "custom field (AuthzSync.plugin)",
-    projectByInboundEmailKey: "public feedback board read",
     projectBySlugAndOrganizationId: "public feedback board read",
     post: "custom field (PgVector.plugin)",
     postByProjectIdAndNumber: "public feedback board read",

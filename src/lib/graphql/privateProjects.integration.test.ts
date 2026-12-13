@@ -75,7 +75,6 @@ describe.skipIf(!DATABASE_URL)("private projects (db integration)", () => {
   const ids: Record<string, string> = {};
   let privateSlug: string;
   let publicSlug: string;
-  let inboundEmailKey: string;
   let privatePostNumber: number;
 
   const run = async (
@@ -156,7 +155,6 @@ describe.skipIf(!DATABASE_URL)("private projects (db integration)", () => {
       .returning();
     ids.privateProject = privateProject.id;
     ids.publicProject = publicProject.id;
-    inboundEmailKey = privateProject.inboundEmailKey;
 
     const [open] = await db
       .insert(statusTemplates)
@@ -350,12 +348,6 @@ describe.skipIf(!DATABASE_URL)("private projects (db integration)", () => {
         () => ({ slug: privateSlug, organizationId }),
       ),
       "$slug: String!, $organizationId: UUID!",
-    ),
-    projectByInboundEmailKey: withVariables(
-      single("projectByInboundEmailKey", "inboundEmailKey: $key", () => ({
-        key: inboundEmailKey,
-      })),
-      "$key: String!",
     ),
     projects: withVariables(
       list(

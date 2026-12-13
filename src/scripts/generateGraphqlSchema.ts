@@ -47,8 +47,12 @@ import {
 } from "lib/graphql/plugins/authorization/constants";
 import {
   applyProjectVisibility,
+  isCommentVisible,
+  isPostVisible,
   isProjectVisible,
+  isVisibleTo,
   memberOrganizationIds,
+  valueForWorkspace,
 } from "lib/graphql/plugins/authorization/projectVisibility";
 import { validateOrgExists } from "lib/idp/validateOrg";
 import { deleteStorageObjects } from "lib/media/cleanupAttachments";
@@ -230,8 +234,12 @@ const generateGraphqlSchema = async () => {
       },
       "lib/graphql/plugins/authorization/projectVisibility": {
         applyProjectVisibility,
+        isCommentVisible,
+        isPostVisible,
         isProjectVisible,
+        isVisibleTo,
         memberOrganizationIds,
+        valueForWorkspace,
       },
       "lib/auth/organizations": { getDefaultOrganization },
       "lib/idp/validateOrg": { validateOrgExists },

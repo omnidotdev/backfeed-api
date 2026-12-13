@@ -471,7 +471,7 @@ type Project {
   nextPostNumber: Int!
   prefix: String
   isPublic: Boolean!
-  inboundEmailKey: String!
+  inboundEmailKey: String
   showRoadmap: Boolean!
   showChangelog: Boolean!
 
@@ -1140,12 +1140,6 @@ input PostFilter {
   """Some related `votes` exist."""
   votesExist: Boolean
 
-  """Filter by the object’s `signals` relation."""
-  signals: PostToManySignalFilter
-
-  """Some related `signals` exist."""
-  signalsExist: Boolean
-
   """Filter by the object’s `attachments` relation."""
   attachments: PostToManyAttachmentFilter
 
@@ -1175,12 +1169,6 @@ input PostFilter {
 
   """Some related `postReferencesByTargetPostId` exist."""
   postReferencesByTargetPostIdExist: Boolean
-
-  """Filter by the object’s `cluster` relation."""
-  cluster: SignalClusterFilter
-
-  """A related `cluster` exists."""
-  clusterExists: Boolean
 
   """Filter by the object’s `duplicateOf` relation."""
   duplicateOf: PostFilter
@@ -2101,123 +2089,256 @@ input VoteVariancePopulationAggregateFilter {
 }
 
 """
-A filter to be used against many `Signal` object types. All fields are combined with a logical ‘and.’
+A filter to be used against many `Attachment` object types. All fields are combined with a logical ‘and.’
 """
-input PostToManySignalFilter {
+input PostToManyAttachmentFilter {
   """
-  Every related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
+  Every related `Attachment` matches the filter criteria. All fields are combined with a logical ‘and.’
   """
-  every: SignalFilter
+  every: AttachmentFilter
 
   """
-  Some related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
+  Some related `Attachment` matches the filter criteria. All fields are combined with a logical ‘and.’
   """
-  some: SignalFilter
+  some: AttachmentFilter
 
   """
-  No related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
+  No related `Attachment` matches the filter criteria. All fields are combined with a logical ‘and.’
   """
-  none: SignalFilter
+  none: AttachmentFilter
 
-  """Aggregates across related `Signal` match the filter criteria."""
-  aggregates: SignalAggregatesFilter
+  """Aggregates across related `Attachment` match the filter criteria."""
+  aggregates: AttachmentAggregatesFilter
 }
 
 """
-A filter to be used against `Signal` object types. All fields are combined with a logical ‘and.’
+A filter to be used against `Attachment` object types. All fields are combined with a logical ‘and.’
 """
-input SignalFilter {
+input AttachmentFilter {
   """Filter by the object’s `rowId` field."""
   rowId: UUIDFilter
-
-  """Filter by the object’s `organizationId` field."""
-  organizationId: StringFilter
-
-  """Filter by the object’s `projectId` field."""
-  projectId: UUIDFilter
-
-  """Filter by the object’s `userId` field."""
-  userId: UUIDFilter
-
-  """Filter by the object’s `source` field."""
-  source: StringFilter
-
-  """Filter by the object’s `type` field."""
-  type: StringFilter
-
-  """Filter by the object’s `rawContent` field."""
-  rawContent: StringFilter
-
-  """Filter by the object’s `status` field."""
-  status: StringFilter
 
   """Filter by the object’s `postId` field."""
   postId: UUIDFilter
 
-  """Filter by the object’s `sentiment` field."""
-  sentiment: StringFilter
+  """Filter by the object’s `userId` field."""
+  userId: UUIDFilter
+
+  """Filter by the object’s `url` field."""
+  url: StringFilter
+
+  """Filter by the object’s `storageKey` field."""
+  storageKey: StringFilter
+
+  """Filter by the object’s `mimeType` field."""
+  mimeType: StringFilter
+
+  """Filter by the object’s `fileSize` field."""
+  fileSize: IntFilter
+
+  """Filter by the object’s `kind` field."""
+  kind: StringFilter
+
+  """Filter by the object’s `width` field."""
+  width: IntFilter
+
+  """Filter by the object’s `height` field."""
+  height: IntFilter
 
   """Filter by the object’s `createdAt` field."""
   createdAt: DatetimeFilter
 
-  """Filter by the object’s `updatedAt` field."""
-  updatedAt: DatetimeFilter
-
-  """Filter by the object’s `clusterId` field."""
-  clusterId: UUIDFilter
-
-  """Filter by the object’s `cluster` relation."""
-  cluster: SignalClusterFilter
-
-  """A related `cluster` exists."""
-  clusterExists: Boolean
+  """Filter by the object’s `lqip` field."""
+  lqip: StringFilter
 
   """Filter by the object’s `post` relation."""
   post: PostFilter
 
-  """A related `post` exists."""
-  postExists: Boolean
-
-  """Filter by the object’s `project` relation."""
-  project: ProjectFilter
-
-  """A related `project` exists."""
-  projectExists: Boolean
-
   """Filter by the object’s `user` relation."""
   user: UserFilter
 
-  """A related `user` exists."""
-  userExists: Boolean
-
   """Checks for all expressions in this list."""
-  and: [SignalFilter!]
+  and: [AttachmentFilter!]
 
   """Checks for any expressions in this list."""
-  or: [SignalFilter!]
+  or: [AttachmentFilter!]
 
   """Negates the expression."""
-  not: SignalFilter
+  not: AttachmentFilter
+}
+
+"""A filter to be used against aggregates of `Attachment` object types."""
+input AttachmentAggregatesFilter {
+  """
+  A filter that must pass for the relevant `Attachment` object to be included within the aggregate.
+  """
+  filter: AttachmentFilter
+
+  """Sum aggregate over matching `Attachment` objects."""
+  sum: AttachmentSumAggregateFilter
+
+  """Distinct count aggregate over matching `Attachment` objects."""
+  distinctCount: AttachmentDistinctCountAggregateFilter
+
+  """Minimum aggregate over matching `Attachment` objects."""
+  min: AttachmentMinAggregateFilter
+
+  """Maximum aggregate over matching `Attachment` objects."""
+  max: AttachmentMaxAggregateFilter
+
+  """Mean average aggregate over matching `Attachment` objects."""
+  average: AttachmentAverageAggregateFilter
+
+  """
+  Sample standard deviation aggregate over matching `Attachment` objects.
+  """
+  stddevSample: AttachmentStddevSampleAggregateFilter
+
+  """
+  Population standard deviation aggregate over matching `Attachment` objects.
+  """
+  stddevPopulation: AttachmentStddevPopulationAggregateFilter
+
+  """Sample variance aggregate over matching `Attachment` objects."""
+  varianceSample: AttachmentVarianceSampleAggregateFilter
+
+  """Population variance aggregate over matching `Attachment` objects."""
+  variancePopulation: AttachmentVariancePopulationAggregateFilter
+}
+
+input AttachmentSumAggregateFilter {
+  fileSize: BigIntFilter
+  width: BigIntFilter
+  height: BigIntFilter
+}
+
+input AttachmentDistinctCountAggregateFilter {
+  rowId: BigIntFilter
+  postId: BigIntFilter
+  userId: BigIntFilter
+  url: BigIntFilter
+  storageKey: BigIntFilter
+  mimeType: BigIntFilter
+  fileSize: BigIntFilter
+  kind: BigIntFilter
+  width: BigIntFilter
+  height: BigIntFilter
+  createdAt: BigIntFilter
+  lqip: BigIntFilter
+}
+
+input AttachmentMinAggregateFilter {
+  fileSize: IntFilter
+  width: IntFilter
+  height: IntFilter
+}
+
+input AttachmentMaxAggregateFilter {
+  fileSize: IntFilter
+  width: IntFilter
+  height: IntFilter
+}
+
+input AttachmentAverageAggregateFilter {
+  fileSize: BigFloatFilter
+  width: BigFloatFilter
+  height: BigFloatFilter
+}
+
+input AttachmentStddevSampleAggregateFilter {
+  fileSize: BigFloatFilter
+  width: BigFloatFilter
+  height: BigFloatFilter
+}
+
+input AttachmentStddevPopulationAggregateFilter {
+  fileSize: BigFloatFilter
+  width: BigFloatFilter
+  height: BigFloatFilter
+}
+
+input AttachmentVarianceSampleAggregateFilter {
+  fileSize: BigFloatFilter
+  width: BigFloatFilter
+  height: BigFloatFilter
+}
+
+input AttachmentVariancePopulationAggregateFilter {
+  fileSize: BigFloatFilter
+  width: BigFloatFilter
+  height: BigFloatFilter
 }
 
 """
-A filter to be used against `SignalCluster` object types. All fields are combined with a logical ‘and.’
+A filter to be used against many `PostTag` object types. All fields are combined with a logical ‘and.’
 """
-input SignalClusterFilter {
+input PostToManyPostTagFilter {
+  """
+  Every related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
+  """
+  every: PostTagFilter
+
+  """
+  Some related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
+  """
+  some: PostTagFilter
+
+  """
+  No related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
+  """
+  none: PostTagFilter
+
+  """Aggregates across related `PostTag` match the filter criteria."""
+  aggregates: PostTagAggregatesFilter
+}
+
+"""
+A filter to be used against `PostTag` object types. All fields are combined with a logical ‘and.’
+"""
+input PostTagFilter {
+  """Filter by the object’s `rowId` field."""
+  rowId: UUIDFilter
+
+  """Filter by the object’s `postId` field."""
+  postId: UUIDFilter
+
+  """Filter by the object’s `tagId` field."""
+  tagId: UUIDFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `post` relation."""
+  post: PostFilter
+
+  """Filter by the object’s `tag` relation."""
+  tag: TagFilter
+
+  """Checks for all expressions in this list."""
+  and: [PostTagFilter!]
+
+  """Checks for any expressions in this list."""
+  or: [PostTagFilter!]
+
+  """Negates the expression."""
+  not: PostTagFilter
+}
+
+"""
+A filter to be used against `Tag` object types. All fields are combined with a logical ‘and.’
+"""
+input TagFilter {
   """Filter by the object’s `rowId` field."""
   rowId: UUIDFilter
 
   """Filter by the object’s `projectId` field."""
   projectId: UUIDFilter
 
-  """Filter by the object’s `label` field."""
-  label: StringFilter
+  """Filter by the object’s `name` field."""
+  name: StringFilter
 
-  """Filter by the object’s `summary` field."""
-  summary: StringFilter
-
-  """Filter by the object’s `memberCount` field."""
-  memberCount: IntFilter
+  """Filter by the object’s `color` field."""
+  color: StringFilter
 
   """Filter by the object’s `createdAt` field."""
   createdAt: DatetimeFilter
@@ -2225,104 +2346,64 @@ input SignalClusterFilter {
   """Filter by the object’s `updatedAt` field."""
   updatedAt: DatetimeFilter
 
-  """Filter by the object’s `postsByClusterId` relation."""
-  postsByClusterId: SignalClusterToManyPostFilter
+  """Filter by the object’s `postTags` relation."""
+  postTags: TagToManyPostTagFilter
 
-  """Some related `postsByClusterId` exist."""
-  postsByClusterIdExist: Boolean
-
-  """Filter by the object’s `signalsByClusterId` relation."""
-  signalsByClusterId: SignalClusterToManySignalFilter
-
-  """Some related `signalsByClusterId` exist."""
-  signalsByClusterIdExist: Boolean
+  """Some related `postTags` exist."""
+  postTagsExist: Boolean
 
   """Filter by the object’s `project` relation."""
   project: ProjectFilter
 
   """Checks for all expressions in this list."""
-  and: [SignalClusterFilter!]
+  and: [TagFilter!]
 
   """Checks for any expressions in this list."""
-  or: [SignalClusterFilter!]
+  or: [TagFilter!]
 
   """Negates the expression."""
-  not: SignalClusterFilter
+  not: TagFilter
 }
 
 """
-A filter to be used against many `Post` object types. All fields are combined with a logical ‘and.’
+A filter to be used against many `PostTag` object types. All fields are combined with a logical ‘and.’
 """
-input SignalClusterToManyPostFilter {
+input TagToManyPostTagFilter {
   """
-  Every related `Post` matches the filter criteria. All fields are combined with a logical ‘and.’
+  Every related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
   """
-  every: PostFilter
+  every: PostTagFilter
 
   """
-  Some related `Post` matches the filter criteria. All fields are combined with a logical ‘and.’
+  Some related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
   """
-  some: PostFilter
+  some: PostTagFilter
 
   """
-  No related `Post` matches the filter criteria. All fields are combined with a logical ‘and.’
+  No related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
   """
-  none: PostFilter
+  none: PostTagFilter
 
-  """Aggregates across related `Post` match the filter criteria."""
-  aggregates: PostAggregatesFilter
+  """Aggregates across related `PostTag` match the filter criteria."""
+  aggregates: PostTagAggregatesFilter
 }
 
-"""
-A filter to be used against many `Signal` object types. All fields are combined with a logical ‘and.’
-"""
-input SignalClusterToManySignalFilter {
+"""A filter to be used against aggregates of `PostTag` object types."""
+input PostTagAggregatesFilter {
   """
-  Every related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
+  A filter that must pass for the relevant `PostTag` object to be included within the aggregate.
   """
-  every: SignalFilter
+  filter: PostTagFilter
 
-  """
-  Some related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  some: SignalFilter
-
-  """
-  No related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  none: SignalFilter
-
-  """Aggregates across related `Signal` match the filter criteria."""
-  aggregates: SignalAggregatesFilter
+  """Distinct count aggregate over matching `PostTag` objects."""
+  distinctCount: PostTagDistinctCountAggregateFilter
 }
 
-"""A filter to be used against aggregates of `Signal` object types."""
-input SignalAggregatesFilter {
-  """
-  A filter that must pass for the relevant `Signal` object to be included within the aggregate.
-  """
-  filter: SignalFilter
-
-  """Distinct count aggregate over matching `Signal` objects."""
-  distinctCount: SignalDistinctCountAggregateFilter
-}
-
-input SignalDistinctCountAggregateFilter {
+input PostTagDistinctCountAggregateFilter {
   rowId: BigIntFilter
-  organizationId: BigIntFilter
-  projectId: BigIntFilter
-  userId: BigIntFilter
-  source: BigIntFilter
-  type: BigIntFilter
-  rawContent: BigIntFilter
-  sourceMetadata: BigIntFilter
-  status: BigIntFilter
   postId: BigIntFilter
-  sentiment: BigIntFilter
-  aiTags: BigIntFilter
+  tagId: BigIntFilter
   createdAt: BigIntFilter
-  updatedAt: BigIntFilter
-  clusterId: BigIntFilter
 }
 
 """
@@ -2362,9 +2443,6 @@ input ProjectFilter {
   """Filter by the object’s `isPublic` field."""
   isPublic: BooleanFilter
 
-  """Filter by the object’s `inboundEmailKey` field."""
-  inboundEmailKey: StringFilter
-
   """Filter by the object’s `showRoadmap` field."""
   showRoadmap: BooleanFilter
 
@@ -2388,18 +2466,6 @@ input ProjectFilter {
 
   """Some related `projectLinks` exist."""
   projectLinksExist: Boolean
-
-  """Filter by the object’s `signals` relation."""
-  signals: ProjectToManySignalFilter
-
-  """Some related `signals` exist."""
-  signalsExist: Boolean
-
-  """Filter by the object’s `signalClusters` relation."""
-  signalClusters: ProjectToManySignalClusterFilter
-
-  """Some related `signalClusters` exist."""
-  signalClustersExist: Boolean
 
   """Filter by the object’s `tags` relation."""
   tags: ProjectToManyTagFilter
@@ -2834,135 +2900,6 @@ input ProjectLinkVariancePopulationAggregateFilter {
 }
 
 """
-A filter to be used against many `Signal` object types. All fields are combined with a logical ‘and.’
-"""
-input ProjectToManySignalFilter {
-  """
-  Every related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  every: SignalFilter
-
-  """
-  Some related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  some: SignalFilter
-
-  """
-  No related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  none: SignalFilter
-
-  """Aggregates across related `Signal` match the filter criteria."""
-  aggregates: SignalAggregatesFilter
-}
-
-"""
-A filter to be used against many `SignalCluster` object types. All fields are combined with a logical ‘and.’
-"""
-input ProjectToManySignalClusterFilter {
-  """
-  Every related `SignalCluster` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  every: SignalClusterFilter
-
-  """
-  Some related `SignalCluster` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  some: SignalClusterFilter
-
-  """
-  No related `SignalCluster` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  none: SignalClusterFilter
-
-  """Aggregates across related `SignalCluster` match the filter criteria."""
-  aggregates: SignalClusterAggregatesFilter
-}
-
-"""
-A filter to be used against aggregates of `SignalCluster` object types.
-"""
-input SignalClusterAggregatesFilter {
-  """
-  A filter that must pass for the relevant `SignalCluster` object to be included within the aggregate.
-  """
-  filter: SignalClusterFilter
-
-  """Sum aggregate over matching `SignalCluster` objects."""
-  sum: SignalClusterSumAggregateFilter
-
-  """Distinct count aggregate over matching `SignalCluster` objects."""
-  distinctCount: SignalClusterDistinctCountAggregateFilter
-
-  """Minimum aggregate over matching `SignalCluster` objects."""
-  min: SignalClusterMinAggregateFilter
-
-  """Maximum aggregate over matching `SignalCluster` objects."""
-  max: SignalClusterMaxAggregateFilter
-
-  """Mean average aggregate over matching `SignalCluster` objects."""
-  average: SignalClusterAverageAggregateFilter
-
-  """
-  Sample standard deviation aggregate over matching `SignalCluster` objects.
-  """
-  stddevSample: SignalClusterStddevSampleAggregateFilter
-
-  """
-  Population standard deviation aggregate over matching `SignalCluster` objects.
-  """
-  stddevPopulation: SignalClusterStddevPopulationAggregateFilter
-
-  """Sample variance aggregate over matching `SignalCluster` objects."""
-  varianceSample: SignalClusterVarianceSampleAggregateFilter
-
-  """Population variance aggregate over matching `SignalCluster` objects."""
-  variancePopulation: SignalClusterVariancePopulationAggregateFilter
-}
-
-input SignalClusterSumAggregateFilter {
-  memberCount: BigIntFilter
-}
-
-input SignalClusterDistinctCountAggregateFilter {
-  rowId: BigIntFilter
-  projectId: BigIntFilter
-  label: BigIntFilter
-  summary: BigIntFilter
-  memberCount: BigIntFilter
-  createdAt: BigIntFilter
-  updatedAt: BigIntFilter
-}
-
-input SignalClusterMinAggregateFilter {
-  memberCount: IntFilter
-}
-
-input SignalClusterMaxAggregateFilter {
-  memberCount: IntFilter
-}
-
-input SignalClusterAverageAggregateFilter {
-  memberCount: BigFloatFilter
-}
-
-input SignalClusterStddevSampleAggregateFilter {
-  memberCount: BigFloatFilter
-}
-
-input SignalClusterStddevPopulationAggregateFilter {
-  memberCount: BigFloatFilter
-}
-
-input SignalClusterVarianceSampleAggregateFilter {
-  memberCount: BigFloatFilter
-}
-
-input SignalClusterVariancePopulationAggregateFilter {
-  memberCount: BigFloatFilter
-}
-
-"""
 A filter to be used against many `Tag` object types. All fields are combined with a logical ‘and.’
 """
 input ProjectToManyTagFilter {
@@ -2985,120 +2922,6 @@ input ProjectToManyTagFilter {
   aggregates: TagAggregatesFilter
 }
 
-"""
-A filter to be used against `Tag` object types. All fields are combined with a logical ‘and.’
-"""
-input TagFilter {
-  """Filter by the object’s `rowId` field."""
-  rowId: UUIDFilter
-
-  """Filter by the object’s `projectId` field."""
-  projectId: UUIDFilter
-
-  """Filter by the object’s `name` field."""
-  name: StringFilter
-
-  """Filter by the object’s `color` field."""
-  color: StringFilter
-
-  """Filter by the object’s `createdAt` field."""
-  createdAt: DatetimeFilter
-
-  """Filter by the object’s `updatedAt` field."""
-  updatedAt: DatetimeFilter
-
-  """Filter by the object’s `postTags` relation."""
-  postTags: TagToManyPostTagFilter
-
-  """Some related `postTags` exist."""
-  postTagsExist: Boolean
-
-  """Filter by the object’s `project` relation."""
-  project: ProjectFilter
-
-  """Checks for all expressions in this list."""
-  and: [TagFilter!]
-
-  """Checks for any expressions in this list."""
-  or: [TagFilter!]
-
-  """Negates the expression."""
-  not: TagFilter
-}
-
-"""
-A filter to be used against many `PostTag` object types. All fields are combined with a logical ‘and.’
-"""
-input TagToManyPostTagFilter {
-  """
-  Every related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  every: PostTagFilter
-
-  """
-  Some related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  some: PostTagFilter
-
-  """
-  No related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  none: PostTagFilter
-
-  """Aggregates across related `PostTag` match the filter criteria."""
-  aggregates: PostTagAggregatesFilter
-}
-
-"""
-A filter to be used against `PostTag` object types. All fields are combined with a logical ‘and.’
-"""
-input PostTagFilter {
-  """Filter by the object’s `rowId` field."""
-  rowId: UUIDFilter
-
-  """Filter by the object’s `postId` field."""
-  postId: UUIDFilter
-
-  """Filter by the object’s `tagId` field."""
-  tagId: UUIDFilter
-
-  """Filter by the object’s `createdAt` field."""
-  createdAt: DatetimeFilter
-
-  """Filter by the object’s `post` relation."""
-  post: PostFilter
-
-  """Filter by the object’s `tag` relation."""
-  tag: TagFilter
-
-  """Checks for all expressions in this list."""
-  and: [PostTagFilter!]
-
-  """Checks for any expressions in this list."""
-  or: [PostTagFilter!]
-
-  """Negates the expression."""
-  not: PostTagFilter
-}
-
-"""A filter to be used against aggregates of `PostTag` object types."""
-input PostTagAggregatesFilter {
-  """
-  A filter that must pass for the relevant `PostTag` object to be included within the aggregate.
-  """
-  filter: PostTagFilter
-
-  """Distinct count aggregate over matching `PostTag` objects."""
-  distinctCount: PostTagDistinctCountAggregateFilter
-}
-
-input PostTagDistinctCountAggregateFilter {
-  rowId: BigIntFilter
-  postId: BigIntFilter
-  tagId: BigIntFilter
-  createdAt: BigIntFilter
-}
-
 """A filter to be used against aggregates of `Tag` object types."""
 input TagAggregatesFilter {
   """
@@ -3117,210 +2940,6 @@ input TagDistinctCountAggregateFilter {
   color: BigIntFilter
   createdAt: BigIntFilter
   updatedAt: BigIntFilter
-}
-
-"""
-A filter to be used against many `Attachment` object types. All fields are combined with a logical ‘and.’
-"""
-input PostToManyAttachmentFilter {
-  """
-  Every related `Attachment` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  every: AttachmentFilter
-
-  """
-  Some related `Attachment` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  some: AttachmentFilter
-
-  """
-  No related `Attachment` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  none: AttachmentFilter
-
-  """Aggregates across related `Attachment` match the filter criteria."""
-  aggregates: AttachmentAggregatesFilter
-}
-
-"""
-A filter to be used against `Attachment` object types. All fields are combined with a logical ‘and.’
-"""
-input AttachmentFilter {
-  """Filter by the object’s `rowId` field."""
-  rowId: UUIDFilter
-
-  """Filter by the object’s `postId` field."""
-  postId: UUIDFilter
-
-  """Filter by the object’s `userId` field."""
-  userId: UUIDFilter
-
-  """Filter by the object’s `url` field."""
-  url: StringFilter
-
-  """Filter by the object’s `storageKey` field."""
-  storageKey: StringFilter
-
-  """Filter by the object’s `mimeType` field."""
-  mimeType: StringFilter
-
-  """Filter by the object’s `fileSize` field."""
-  fileSize: IntFilter
-
-  """Filter by the object’s `kind` field."""
-  kind: StringFilter
-
-  """Filter by the object’s `width` field."""
-  width: IntFilter
-
-  """Filter by the object’s `height` field."""
-  height: IntFilter
-
-  """Filter by the object’s `createdAt` field."""
-  createdAt: DatetimeFilter
-
-  """Filter by the object’s `lqip` field."""
-  lqip: StringFilter
-
-  """Filter by the object’s `post` relation."""
-  post: PostFilter
-
-  """Filter by the object’s `user` relation."""
-  user: UserFilter
-
-  """Checks for all expressions in this list."""
-  and: [AttachmentFilter!]
-
-  """Checks for any expressions in this list."""
-  or: [AttachmentFilter!]
-
-  """Negates the expression."""
-  not: AttachmentFilter
-}
-
-"""A filter to be used against aggregates of `Attachment` object types."""
-input AttachmentAggregatesFilter {
-  """
-  A filter that must pass for the relevant `Attachment` object to be included within the aggregate.
-  """
-  filter: AttachmentFilter
-
-  """Sum aggregate over matching `Attachment` objects."""
-  sum: AttachmentSumAggregateFilter
-
-  """Distinct count aggregate over matching `Attachment` objects."""
-  distinctCount: AttachmentDistinctCountAggregateFilter
-
-  """Minimum aggregate over matching `Attachment` objects."""
-  min: AttachmentMinAggregateFilter
-
-  """Maximum aggregate over matching `Attachment` objects."""
-  max: AttachmentMaxAggregateFilter
-
-  """Mean average aggregate over matching `Attachment` objects."""
-  average: AttachmentAverageAggregateFilter
-
-  """
-  Sample standard deviation aggregate over matching `Attachment` objects.
-  """
-  stddevSample: AttachmentStddevSampleAggregateFilter
-
-  """
-  Population standard deviation aggregate over matching `Attachment` objects.
-  """
-  stddevPopulation: AttachmentStddevPopulationAggregateFilter
-
-  """Sample variance aggregate over matching `Attachment` objects."""
-  varianceSample: AttachmentVarianceSampleAggregateFilter
-
-  """Population variance aggregate over matching `Attachment` objects."""
-  variancePopulation: AttachmentVariancePopulationAggregateFilter
-}
-
-input AttachmentSumAggregateFilter {
-  fileSize: BigIntFilter
-  width: BigIntFilter
-  height: BigIntFilter
-}
-
-input AttachmentDistinctCountAggregateFilter {
-  rowId: BigIntFilter
-  postId: BigIntFilter
-  userId: BigIntFilter
-  url: BigIntFilter
-  storageKey: BigIntFilter
-  mimeType: BigIntFilter
-  fileSize: BigIntFilter
-  kind: BigIntFilter
-  width: BigIntFilter
-  height: BigIntFilter
-  createdAt: BigIntFilter
-  lqip: BigIntFilter
-}
-
-input AttachmentMinAggregateFilter {
-  fileSize: IntFilter
-  width: IntFilter
-  height: IntFilter
-}
-
-input AttachmentMaxAggregateFilter {
-  fileSize: IntFilter
-  width: IntFilter
-  height: IntFilter
-}
-
-input AttachmentAverageAggregateFilter {
-  fileSize: BigFloatFilter
-  width: BigFloatFilter
-  height: BigFloatFilter
-}
-
-input AttachmentStddevSampleAggregateFilter {
-  fileSize: BigFloatFilter
-  width: BigFloatFilter
-  height: BigFloatFilter
-}
-
-input AttachmentStddevPopulationAggregateFilter {
-  fileSize: BigFloatFilter
-  width: BigFloatFilter
-  height: BigFloatFilter
-}
-
-input AttachmentVarianceSampleAggregateFilter {
-  fileSize: BigFloatFilter
-  width: BigFloatFilter
-  height: BigFloatFilter
-}
-
-input AttachmentVariancePopulationAggregateFilter {
-  fileSize: BigFloatFilter
-  width: BigFloatFilter
-  height: BigFloatFilter
-}
-
-"""
-A filter to be used against many `PostTag` object types. All fields are combined with a logical ‘and.’
-"""
-input PostToManyPostTagFilter {
-  """
-  Every related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  every: PostTagFilter
-
-  """
-  Some related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  some: PostTagFilter
-
-  """
-  No related `PostTag` matches the filter criteria. All fields are combined with a logical ‘and.’
-  """
-  none: PostTagFilter
-
-  """Aggregates across related `PostTag` match the filter criteria."""
-  aggregates: PostTagAggregatesFilter
 }
 
 """
@@ -3669,38 +3288,6 @@ enum PostOrderBy {
   VOTES_VARIANCE_SAMPLE_WEIGHT_DESC
   VOTES_VARIANCE_POPULATION_WEIGHT_ASC
   VOTES_VARIANCE_POPULATION_WEIGHT_DESC
-  SIGNALS_COUNT_ASC
-  SIGNALS_COUNT_DESC
-  SIGNALS_DISTINCT_COUNT_ROW_ID_ASC
-  SIGNALS_DISTINCT_COUNT_ROW_ID_DESC
-  SIGNALS_DISTINCT_COUNT_ORGANIZATION_ID_ASC
-  SIGNALS_DISTINCT_COUNT_ORGANIZATION_ID_DESC
-  SIGNALS_DISTINCT_COUNT_PROJECT_ID_ASC
-  SIGNALS_DISTINCT_COUNT_PROJECT_ID_DESC
-  SIGNALS_DISTINCT_COUNT_USER_ID_ASC
-  SIGNALS_DISTINCT_COUNT_USER_ID_DESC
-  SIGNALS_DISTINCT_COUNT_SOURCE_ASC
-  SIGNALS_DISTINCT_COUNT_SOURCE_DESC
-  SIGNALS_DISTINCT_COUNT_TYPE_ASC
-  SIGNALS_DISTINCT_COUNT_TYPE_DESC
-  SIGNALS_DISTINCT_COUNT_RAW_CONTENT_ASC
-  SIGNALS_DISTINCT_COUNT_RAW_CONTENT_DESC
-  SIGNALS_DISTINCT_COUNT_SOURCE_METADATA_ASC
-  SIGNALS_DISTINCT_COUNT_SOURCE_METADATA_DESC
-  SIGNALS_DISTINCT_COUNT_STATUS_ASC
-  SIGNALS_DISTINCT_COUNT_STATUS_DESC
-  SIGNALS_DISTINCT_COUNT_POST_ID_ASC
-  SIGNALS_DISTINCT_COUNT_POST_ID_DESC
-  SIGNALS_DISTINCT_COUNT_SENTIMENT_ASC
-  SIGNALS_DISTINCT_COUNT_SENTIMENT_DESC
-  SIGNALS_DISTINCT_COUNT_AI_TAGS_ASC
-  SIGNALS_DISTINCT_COUNT_AI_TAGS_DESC
-  SIGNALS_DISTINCT_COUNT_CREATED_AT_ASC
-  SIGNALS_DISTINCT_COUNT_CREATED_AT_DESC
-  SIGNALS_DISTINCT_COUNT_UPDATED_AT_ASC
-  SIGNALS_DISTINCT_COUNT_UPDATED_AT_DESC
-  SIGNALS_DISTINCT_COUNT_CLUSTER_ID_ASC
-  SIGNALS_DISTINCT_COUNT_CLUSTER_ID_DESC
   ATTACHMENTS_COUNT_ASC
   ATTACHMENTS_COUNT_DESC
   ATTACHMENTS_SUM_FILE_SIZE_ASC
@@ -5433,6 +5020,208 @@ input SignalCondition {
 
   """Checks for equality with the object’s `clusterId` field."""
   clusterId: UUID
+}
+
+"""
+A filter to be used against `Signal` object types. All fields are combined with a logical ‘and.’
+"""
+input SignalFilter {
+  """Filter by the object’s `rowId` field."""
+  rowId: UUIDFilter
+
+  """Filter by the object’s `organizationId` field."""
+  organizationId: StringFilter
+
+  """Filter by the object’s `projectId` field."""
+  projectId: UUIDFilter
+
+  """Filter by the object’s `userId` field."""
+  userId: UUIDFilter
+
+  """Filter by the object’s `source` field."""
+  source: StringFilter
+
+  """Filter by the object’s `type` field."""
+  type: StringFilter
+
+  """Filter by the object’s `rawContent` field."""
+  rawContent: StringFilter
+
+  """Filter by the object’s `status` field."""
+  status: StringFilter
+
+  """Filter by the object’s `postId` field."""
+  postId: UUIDFilter
+
+  """Filter by the object’s `sentiment` field."""
+  sentiment: StringFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `clusterId` field."""
+  clusterId: UUIDFilter
+
+  """Filter by the object’s `cluster` relation."""
+  cluster: SignalClusterFilter
+
+  """A related `cluster` exists."""
+  clusterExists: Boolean
+
+  """Filter by the object’s `post` relation."""
+  post: PostFilter
+
+  """A related `post` exists."""
+  postExists: Boolean
+
+  """Filter by the object’s `project` relation."""
+  project: ProjectFilter
+
+  """A related `project` exists."""
+  projectExists: Boolean
+
+  """Filter by the object’s `user` relation."""
+  user: UserFilter
+
+  """A related `user` exists."""
+  userExists: Boolean
+
+  """Checks for all expressions in this list."""
+  and: [SignalFilter!]
+
+  """Checks for any expressions in this list."""
+  or: [SignalFilter!]
+
+  """Negates the expression."""
+  not: SignalFilter
+}
+
+"""
+A filter to be used against `SignalCluster` object types. All fields are combined with a logical ‘and.’
+"""
+input SignalClusterFilter {
+  """Filter by the object’s `rowId` field."""
+  rowId: UUIDFilter
+
+  """Filter by the object’s `projectId` field."""
+  projectId: UUIDFilter
+
+  """Filter by the object’s `label` field."""
+  label: StringFilter
+
+  """Filter by the object’s `summary` field."""
+  summary: StringFilter
+
+  """Filter by the object’s `memberCount` field."""
+  memberCount: IntFilter
+
+  """Filter by the object’s `createdAt` field."""
+  createdAt: DatetimeFilter
+
+  """Filter by the object’s `updatedAt` field."""
+  updatedAt: DatetimeFilter
+
+  """Filter by the object’s `postsByClusterId` relation."""
+  postsByClusterId: SignalClusterToManyPostFilter
+
+  """Some related `postsByClusterId` exist."""
+  postsByClusterIdExist: Boolean
+
+  """Filter by the object’s `signalsByClusterId` relation."""
+  signalsByClusterId: SignalClusterToManySignalFilter
+
+  """Some related `signalsByClusterId` exist."""
+  signalsByClusterIdExist: Boolean
+
+  """Filter by the object’s `project` relation."""
+  project: ProjectFilter
+
+  """Checks for all expressions in this list."""
+  and: [SignalClusterFilter!]
+
+  """Checks for any expressions in this list."""
+  or: [SignalClusterFilter!]
+
+  """Negates the expression."""
+  not: SignalClusterFilter
+}
+
+"""
+A filter to be used against many `Post` object types. All fields are combined with a logical ‘and.’
+"""
+input SignalClusterToManyPostFilter {
+  """
+  Every related `Post` matches the filter criteria. All fields are combined with a logical ‘and.’
+  """
+  every: PostFilter
+
+  """
+  Some related `Post` matches the filter criteria. All fields are combined with a logical ‘and.’
+  """
+  some: PostFilter
+
+  """
+  No related `Post` matches the filter criteria. All fields are combined with a logical ‘and.’
+  """
+  none: PostFilter
+
+  """Aggregates across related `Post` match the filter criteria."""
+  aggregates: PostAggregatesFilter
+}
+
+"""
+A filter to be used against many `Signal` object types. All fields are combined with a logical ‘and.’
+"""
+input SignalClusterToManySignalFilter {
+  """
+  Every related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
+  """
+  every: SignalFilter
+
+  """
+  Some related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
+  """
+  some: SignalFilter
+
+  """
+  No related `Signal` matches the filter criteria. All fields are combined with a logical ‘and.’
+  """
+  none: SignalFilter
+
+  """Aggregates across related `Signal` match the filter criteria."""
+  aggregates: SignalAggregatesFilter
+}
+
+"""A filter to be used against aggregates of `Signal` object types."""
+input SignalAggregatesFilter {
+  """
+  A filter that must pass for the relevant `Signal` object to be included within the aggregate.
+  """
+  filter: SignalFilter
+
+  """Distinct count aggregate over matching `Signal` objects."""
+  distinctCount: SignalDistinctCountAggregateFilter
+}
+
+input SignalDistinctCountAggregateFilter {
+  rowId: BigIntFilter
+  organizationId: BigIntFilter
+  projectId: BigIntFilter
+  userId: BigIntFilter
+  source: BigIntFilter
+  type: BigIntFilter
+  rawContent: BigIntFilter
+  sourceMetadata: BigIntFilter
+  status: BigIntFilter
+  postId: BigIntFilter
+  sentiment: BigIntFilter
+  aiTags: BigIntFilter
+  createdAt: BigIntFilter
+  updatedAt: BigIntFilter
+  clusterId: BigIntFilter
 }
 
 """Methods to use when ordering `Signal`."""
@@ -8375,9 +8164,6 @@ input ProjectCondition {
   """Checks for equality with the object’s `isPublic` field."""
   isPublic: Boolean
 
-  """Checks for equality with the object’s `inboundEmailKey` field."""
-  inboundEmailKey: String
-
   """Checks for equality with the object’s `showRoadmap` field."""
   showRoadmap: Boolean
 
@@ -8412,8 +8198,6 @@ enum ProjectOrderBy {
   PREFIX_DESC
   IS_PUBLIC_ASC
   IS_PUBLIC_DESC
-  INBOUND_EMAIL_KEY_ASC
-  INBOUND_EMAIL_KEY_DESC
   SHOW_ROADMAP_ASC
   SHOW_ROADMAP_DESC
   SHOW_CHANGELOG_ASC
@@ -8536,70 +8320,6 @@ enum ProjectOrderBy {
   PROJECT_LINKS_VARIANCE_SAMPLE_ORDER_DESC
   PROJECT_LINKS_VARIANCE_POPULATION_ORDER_ASC
   PROJECT_LINKS_VARIANCE_POPULATION_ORDER_DESC
-  SIGNALS_COUNT_ASC
-  SIGNALS_COUNT_DESC
-  SIGNALS_DISTINCT_COUNT_ROW_ID_ASC
-  SIGNALS_DISTINCT_COUNT_ROW_ID_DESC
-  SIGNALS_DISTINCT_COUNT_ORGANIZATION_ID_ASC
-  SIGNALS_DISTINCT_COUNT_ORGANIZATION_ID_DESC
-  SIGNALS_DISTINCT_COUNT_PROJECT_ID_ASC
-  SIGNALS_DISTINCT_COUNT_PROJECT_ID_DESC
-  SIGNALS_DISTINCT_COUNT_USER_ID_ASC
-  SIGNALS_DISTINCT_COUNT_USER_ID_DESC
-  SIGNALS_DISTINCT_COUNT_SOURCE_ASC
-  SIGNALS_DISTINCT_COUNT_SOURCE_DESC
-  SIGNALS_DISTINCT_COUNT_TYPE_ASC
-  SIGNALS_DISTINCT_COUNT_TYPE_DESC
-  SIGNALS_DISTINCT_COUNT_RAW_CONTENT_ASC
-  SIGNALS_DISTINCT_COUNT_RAW_CONTENT_DESC
-  SIGNALS_DISTINCT_COUNT_SOURCE_METADATA_ASC
-  SIGNALS_DISTINCT_COUNT_SOURCE_METADATA_DESC
-  SIGNALS_DISTINCT_COUNT_STATUS_ASC
-  SIGNALS_DISTINCT_COUNT_STATUS_DESC
-  SIGNALS_DISTINCT_COUNT_POST_ID_ASC
-  SIGNALS_DISTINCT_COUNT_POST_ID_DESC
-  SIGNALS_DISTINCT_COUNT_SENTIMENT_ASC
-  SIGNALS_DISTINCT_COUNT_SENTIMENT_DESC
-  SIGNALS_DISTINCT_COUNT_AI_TAGS_ASC
-  SIGNALS_DISTINCT_COUNT_AI_TAGS_DESC
-  SIGNALS_DISTINCT_COUNT_CREATED_AT_ASC
-  SIGNALS_DISTINCT_COUNT_CREATED_AT_DESC
-  SIGNALS_DISTINCT_COUNT_UPDATED_AT_ASC
-  SIGNALS_DISTINCT_COUNT_UPDATED_AT_DESC
-  SIGNALS_DISTINCT_COUNT_CLUSTER_ID_ASC
-  SIGNALS_DISTINCT_COUNT_CLUSTER_ID_DESC
-  SIGNAL_CLUSTERS_COUNT_ASC
-  SIGNAL_CLUSTERS_COUNT_DESC
-  SIGNAL_CLUSTERS_SUM_MEMBER_COUNT_ASC
-  SIGNAL_CLUSTERS_SUM_MEMBER_COUNT_DESC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_ROW_ID_ASC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_ROW_ID_DESC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_PROJECT_ID_ASC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_PROJECT_ID_DESC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_LABEL_ASC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_LABEL_DESC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_SUMMARY_ASC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_SUMMARY_DESC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_MEMBER_COUNT_ASC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_MEMBER_COUNT_DESC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_CREATED_AT_ASC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_CREATED_AT_DESC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_UPDATED_AT_ASC
-  SIGNAL_CLUSTERS_DISTINCT_COUNT_UPDATED_AT_DESC
-  SIGNAL_CLUSTERS_MIN_MEMBER_COUNT_ASC
-  SIGNAL_CLUSTERS_MIN_MEMBER_COUNT_DESC
-  SIGNAL_CLUSTERS_MAX_MEMBER_COUNT_ASC
-  SIGNAL_CLUSTERS_MAX_MEMBER_COUNT_DESC
-  SIGNAL_CLUSTERS_AVERAGE_MEMBER_COUNT_ASC
-  SIGNAL_CLUSTERS_AVERAGE_MEMBER_COUNT_DESC
-  SIGNAL_CLUSTERS_STDDEV_SAMPLE_MEMBER_COUNT_ASC
-  SIGNAL_CLUSTERS_STDDEV_SAMPLE_MEMBER_COUNT_DESC
-  SIGNAL_CLUSTERS_STDDEV_POPULATION_MEMBER_COUNT_ASC
-  SIGNAL_CLUSTERS_STDDEV_POPULATION_MEMBER_COUNT_DESC
-  SIGNAL_CLUSTERS_VARIANCE_SAMPLE_MEMBER_COUNT_ASC
-  SIGNAL_CLUSTERS_VARIANCE_SAMPLE_MEMBER_COUNT_DESC
-  SIGNAL_CLUSTERS_VARIANCE_POPULATION_MEMBER_COUNT_ASC
-  SIGNAL_CLUSTERS_VARIANCE_POPULATION_MEMBER_COUNT_DESC
   TAGS_COUNT_ASC
   TAGS_COUNT_DESC
   TAGS_DISTINCT_COUNT_ROW_ID_ASC
@@ -10354,9 +10074,6 @@ type Query implements Node {
 
   """Get a single `Project`."""
   project(rowId: UUID!): Project
-
-  """Get a single `Project`."""
-  projectByInboundEmailKey(inboundEmailKey: String!): Project
 
   """Get a single `Project`."""
   projectBySlugAndOrganizationId(slug: String!, organizationId: UUID!): Project

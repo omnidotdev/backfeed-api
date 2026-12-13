@@ -1,11 +1,13 @@
 import { jsonPgSmartTags } from "postgraphile/utils";
 
 /**
- * Users and statuses are readable by anyone, while the rows pointing at them
- * may sit in a private project. A relation filter or a related-aggregate sort
- * from the readable side runs its own subquery, which the project visibility
- * check (ProjectVisibility.plugin) does not reach, so `users(filter: { posts:
- * { some: ... } })` could test a private post's title. Drop those backward
+ * A parent row may be readable by more people than the rows pointing at it:
+ * users and statuses are readable by anyone while their posts may sit in a
+ * private project, and a public project's or post's signals and clusters are
+ * its workspace's own. A relation filter or a related-aggregate sort from the
+ * parent side runs its own subquery, which the visibility check
+ * (ProjectVisibility.plugin) does not reach, so `users(filter: { posts: {
+ * some: ... } })` could test a private post's title. Drop those backward
  * filters and sorts; the forward ones (e.g. a post's status) stay
  */
 const noFilterFromReadableParent = {
@@ -36,6 +38,10 @@ const SmartTagPlugin = jsonPgSmartTags({
           post_user_id_user_id_fk: noFilterFromReadableParent,
           post_status_template_id_status_template_id_fk:
             noFilterFromReadableParent,
+          // A public post must not be filterable by its (workspace-only) cluster
+          post_cluster_id_signal_cluster_id_fk: {
+            tags: { forwardBehavior: "-filterBy" },
+          },
         },
         attribute: {
           // Authorship is fixed at creation (the create path checks it is the
@@ -65,6 +71,8 @@ const SmartTagPlugin = jsonPgSmartTags({
       signal: {
         constraint: {
           signal_user_id_user_id_fk: noFilterFromReadableParent,
+          signal_project_id_project_id_fk: noFilterFromReadableParent,
+          signal_post_id_post_id_fk: noFilterFromReadableParent,
         },
         // Signals are written only through the controlled `ingestSignal` /
         // `promoteSignalToPost` mutations (see SignalIngestion.plugin), which run
@@ -172,6 +180,9 @@ const SmartTagPlugin = jsonPgSmartTags({
         tags: { behavior: "-insert -update -delete" },
       },
       signal_cluster: {
+        constraint: {
+          signal_cluster_project_id_project_id_fk: noFilterFromReadableParent,
+        },
         // Clusters are computed server-side from signal embeddings
         tags: { behavior: "-insert -update -delete" },
       },
@@ -199,9 +210,19 @@ const SmartTagPlugin = jsonPgSmartTags({
           // The inbound email key is server-generated (DB default) and unique;
           // expose it read-only so clients can show the address but cannot set or
           // collide on it. Regeneration is a future dedicated mutation.
+          // Whoever holds it can email the project's signal inbox, so only the
+          // workspace reads it (ProjectVisibility.plugin), and nobody may look
+          // a project up, filter or sort by it
           inbound_email_key: {
-            tags: { behavior: "-attribute:insert -attribute:update" },
+            tags: {
+              behavior:
+                "-attribute:insert -attribute:update -filterBy -orderBy",
+            },
           },
+        },
+        constraint: {
+          // Drops the generated `projectByInboundEmailKey` lookup
+          project_inbound_email_key_unique: { tags: { behavior: "-*" } },
         },
       },
     },

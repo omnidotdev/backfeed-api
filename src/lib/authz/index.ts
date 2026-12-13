@@ -18,7 +18,7 @@ import type {
   WardenResourceType,
 } from "@omnidotdev/providers";
 
-export { default as authzRoutes } from "./routes";
+export { createAuthzRoutes } from "./routes";
 export {
   enqueueWardenSync,
   startWardenSyncPoller,

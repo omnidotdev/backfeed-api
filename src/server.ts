@@ -16,10 +16,11 @@ import {
   startWardenReconciler,
   stopWardenReconciler,
 } from "lib/authz/reconciler";
-import authzRoutes from "lib/authz/routes";
+import { createAuthzRoutes } from "lib/authz/routes";
 import appConfig from "lib/config/app.config";
 import {
   AUTHZ_API_URL,
+  AUTHZ_SERVICE_KEY,
   CORS_ALLOWED_ORIGINS,
   PORT,
   accountExportServiceKey,
@@ -125,7 +126,8 @@ async function startServer(): Promise<void> {
         methods: ["GET", "POST", "OPTIONS"],
       }),
     )
-    .use(authzRoutes)
+    // Tuple export for Warden rebuilds: the authz service key only
+    .use(createAuthzRoutes({ serviceKey: AUTHZ_SERVICE_KEY }))
     // "Download your data": Gatekeeper's service key only, never a user token
     .use(
       createAccountExportRoutes({

@@ -2,6 +2,8 @@ import { EXPORTABLE } from "graphile-export/helpers";
 import { context, sideEffect } from "postgraphile/grafast";
 import { wrapPlans } from "postgraphile/utils";
 
+import { isPostVisible, memberOrganizationIds } from "./projectVisibility";
+
 import type { PlanWrapperFn } from "postgraphile/utils";
 
 /**
@@ -36,35 +38,54 @@ const validatePermissions = (propName: string) =>
   );
 
 /**
- * Validate a vote's author on create. The generated createVote took `userId`
- * from the input with no check, so any caller could cast votes as any user
- * (an update cannot change `userId`; see SmartTag.plugin)
+ * Validate a vote on create. The generated createVote took `userId` from the
+ * input with no check, so any caller could cast votes as any user (an update
+ * cannot change `userId`; see SmartTag.plugin). A vote on a private project's
+ * post is its workspace's members only
  */
 const validateAuthor = (propName: "vote") =>
   EXPORTABLE(
-    (context, sideEffect, propName): PlanWrapperFn =>
+    (
+      context,
+      sideEffect,
+      isPostVisible,
+      memberOrganizationIds,
+      propName,
+    ): PlanWrapperFn =>
       (plan, _, fieldArgs) => {
         const $input = fieldArgs.getRaw(["input", propName]);
         const $observer = context().get("observer");
+        const $organizations = context().get("organizations");
+        const $db = context().get("db");
 
-        sideEffect([$input, $observer], async ([input, observer]) => {
-          if (!observer) throw new Error("Unauthorized");
+        sideEffect(
+          [$input, $observer, $organizations, $db],
+          async ([input, observer, organizations, db]) => {
+            if (!observer) throw new Error("Unauthorized");
 
-          const userId = (input as { userId?: string } | null)?.userId;
-          if (userId !== observer.id) {
-            throw new Error("Unauthorized");
-          }
-        });
+            const vote = input as { userId?: string; postId?: string } | null;
+            if (vote?.userId !== observer.id) {
+              throw new Error("Unauthorized");
+            }
+
+            const visible = await isPostVisible(
+              db,
+              String(vote.postId),
+              memberOrganizationIds(observer, organizations),
+            );
+            if (!visible) throw new Error("Post not found");
+          },
+        );
 
         return plan();
       },
-    [context, sideEffect, propName],
+    [context, sideEffect, isPostVisible, memberOrganizationIds, propName],
   );
 
 /**
  * Authorization plugin for votes.
  *
- * - Create: the caller, voting as themselves
+ * - Create: the caller, voting as themselves; a member on a private project
  * - Update: Author only
  * - Delete: Author only
  */
