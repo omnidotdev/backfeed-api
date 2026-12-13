@@ -17,7 +17,13 @@ import { context, sideEffect } from "postgraphile/grafast";
 import { wrapPlans } from "postgraphile/utils";
 
 import type { InsertProject } from "lib/db/schema";
+import type { ObjectStep, Step } from "postgraphile/grafast";
 import type { PlanWrapperFn } from "postgraphile/utils";
+
+/**
+ * Minimal shape of a pg row step: it can read an attribute as a step
+ */
+type RowStep = Step & { get: (attr: string) => Step };
 
 /**
  * Sync project creation to authz store.
@@ -29,18 +35,17 @@ const syncCreateProject = (): PlanWrapperFn =>
       (plan, _, fieldArgs) => {
         const $result = plan();
         const $input = fieldArgs.getRaw(["input", "project"]);
+        // The payload's `result` is the inserted row; its id is only known
+        // once the insert has run
+        const $projectId = ($result as ObjectStep<{ result: RowStep }>)
+          .get("result")
+          .get("id");
 
-        sideEffect([$result, $input], async ([result, input]) => {
-          if (!result) return;
+        sideEffect([$projectId, $input], async ([projectId, input]) => {
+          if (!projectId) return;
           if (!isAuthzEnabled()) return;
 
           const { organizationId } = input as InsertProject;
-          const projectId = (result as { id?: string })?.id;
-
-          if (!projectId) {
-            console.error("[AuthZ Sync] Project ID not found in result");
-            return;
-          }
 
           await writeTuples([
             {
@@ -63,26 +68,36 @@ const syncDeleteProject = (): PlanWrapperFn =>
   EXPORTABLE(
     (context, sideEffect, isAuthzEnabled, deleteTuples): PlanWrapperFn =>
       (plan, _, fieldArgs) => {
-        const $result = plan();
         const $projectId = fieldArgs.getRaw(["input", "rowId"]);
         const $db = context().get("db");
 
-        sideEffect(
-          [$result, $projectId, $db],
-          async ([result, projectId, db]) => {
-            if (!result) return;
-            if (!isAuthzEnabled()) return;
+        // Read the project's workspace before the delete: a side effect
+        // planned ahead of the mutation runs ahead of it, while one that
+        // depends on the result runs after the delete and finds no row
+        const $organizationId = sideEffect(
+          [$projectId, $db],
+          async ([projectId, db]) => {
+            if (!isAuthzEnabled()) return null;
 
-            // Get the organization ID before deletion
             const project = await db.query.projects.findFirst({
               where: (table, { eq }) => eq(table.id, projectId as string),
+              columns: { organizationId: true },
             });
 
-            if (!project) return;
+            return project?.organizationId ?? null;
+          },
+        );
+
+        const $result = plan();
+
+        sideEffect(
+          [$result, $projectId, $organizationId],
+          async ([result, projectId, organizationId]) => {
+            if (!result || !organizationId) return;
 
             await deleteTuples([
               {
-                user: `organization:${project.organizationId}`,
+                user: `organization:${organizationId}`,
                 relation: "organization",
                 object: `project:${projectId}`,
               },

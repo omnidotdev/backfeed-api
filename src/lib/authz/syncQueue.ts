@@ -12,6 +12,7 @@ import { authz } from "lib/providers";
 
 import { isAuthzEnabled } from ".";
 
+import type { AuthzProvider } from "@omnidotdev/providers";
 import type { TupleKey } from "./types";
 
 /** Base delay between retries in milliseconds */
@@ -68,20 +69,26 @@ export async function enqueueWardenSync(
 
 /**
  * Process a single queued record by retrying the tuple operation.
+ * @param record - The queued record to retry
+ * @param provider - Authorization provider, defaulting to the configured one
  */
-async function processQueueRecord(
+export async function processQueueRecord(
   record: typeof wardenSyncQueue.$inferSelect,
+  provider: AuthzProvider | undefined = authz,
 ): Promise<void> {
   const tuples = record.payload as TupleKey[];
 
-  if (!authz) return;
+  if (!provider) return;
 
   try {
-    if (record.operation === "write") {
-      await authz.writeTuples?.(tuples);
-    } else {
-      await authz.deleteTuples?.(tuples);
-    }
+    const result =
+      record.operation === "write"
+        ? await provider.writeTuples?.(tuples)
+        : await provider.deleteTuples?.(tuples);
+
+    // The provider reports a refused or unreachable Warden as a result, not a
+    // throw; keep the record for another retry instead of dropping it
+    if (result && !result.success) throw new Error(result.error);
 
     // Success: remove from queue
     await dbPool

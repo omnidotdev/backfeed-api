@@ -169,4 +169,31 @@ describe("GraphQL schema surface", () => {
       );
     }
   });
+
+  test("no update can move a row to another workspace, parent or owner", () => {
+    // Each update is authorized against the row's current parent only, so a
+    // patch must not be able to name a new one
+    const fixedKeys: Record<string, string[]> = {
+      ProjectLinkPatch: ["projectId"],
+      TagPatch: ["projectId"],
+      ProjectStatusConfigPatch: ["projectId", "statusTemplateId"],
+      StatusTemplatePatch: ["organizationId"],
+      PostPatch: ["projectId", "userId"],
+      CommentPatch: ["postId", "parentId", "userId"],
+      AttachmentPatch: ["postId", "userId"],
+      VotePatch: ["postId", "userId"],
+      ReactionPatch: ["postId", "commentId", "userId"],
+    };
+
+    for (const [name, keys] of Object.entries(fixedKeys)) {
+      const patch = schema.getType(name);
+
+      if (!(patch instanceof GraphQLInputObjectType))
+        throw new Error(`no ${name} type`);
+
+      const fields = Object.keys(patch.getFields());
+
+      for (const key of keys) expect(fields).not.toContain(key);
+    }
+  });
 });

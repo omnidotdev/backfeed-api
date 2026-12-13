@@ -11,6 +11,7 @@ import { authz } from "lib/providers";
 import { enqueueWardenSync } from "./syncQueue";
 
 import type {
+  AuthzProvider,
   PermissionCheck,
   PermissionCheckResult,
   WardenRelation,
@@ -100,6 +101,48 @@ export async function checkPermissionsBatch(
   return authz!.checkPermissionsBatch(checks, requestCache);
 }
 
+/** Collaborators for a tuple sync, defaulted to the configured ones */
+interface TupleSyncDeps {
+  /** Authorization provider; the sync is skipped when there is none */
+  provider?: AuthzProvider;
+  /** Queues a failed sync for durable retry */
+  enqueue?: typeof enqueueWardenSync;
+}
+
+/**
+ * Run a tuple write or delete, queueing it for retry when it fails. The
+ * provider reports a refused or unreachable Warden as `{ success: false }`
+ * rather than throwing, so both outcomes are queued
+ */
+async function syncTuples(
+  operation: "write" | "delete",
+  tuples: Array<{ user: string; relation: string; object: string }>,
+  { provider = authz, enqueue = enqueueWardenSync }: TupleSyncDeps = {},
+): Promise<void> {
+  const sync =
+    operation === "write" ? provider?.writeTuples : provider?.deleteTuples;
+
+  if (!sync) return;
+
+  try {
+    const result = await sync.call(provider, tuples);
+
+    if (!result.success) {
+      console.error(
+        `[AuthZ] Tuple ${operation} failed, enqueuing for retry:`,
+        result.error,
+      );
+      await enqueue(operation, tuples, new Error(result.error));
+    }
+  } catch (error) {
+    console.error(
+      `[AuthZ] Tuple ${operation} failed, enqueuing for retry:`,
+      error,
+    );
+    await enqueue(operation, tuples, error);
+  }
+}
+
 /**
  * Write tuples to the authorization store.
  * Enqueues for retry on failure to prevent silent tuple loss.
@@ -107,16 +150,9 @@ export async function checkPermissionsBatch(
  */
 export async function writeTuples(
   tuples: Array<{ user: string; relation: string; object: string }>,
+  deps?: TupleSyncDeps,
 ): Promise<void> {
-  if (!isAuthzEnabled()) return;
-  if (!authz!.writeTuples) return;
-
-  try {
-    await authz!.writeTuples(tuples);
-  } catch (error) {
-    console.error("[AuthZ] Tuple write failed, enqueuing for retry:", error);
-    await enqueueWardenSync("write", tuples, error);
-  }
+  await syncTuples("write", tuples, deps);
 }
 
 /**
@@ -126,16 +162,9 @@ export async function writeTuples(
  */
 export async function deleteTuples(
   tuples: Array<{ user: string; relation: string; object: string }>,
+  deps?: TupleSyncDeps,
 ): Promise<void> {
-  if (!isAuthzEnabled()) return;
-  if (!authz!.deleteTuples) return;
-
-  try {
-    await authz!.deleteTuples(tuples);
-  } catch (error) {
-    console.error("[AuthZ] Tuple delete failed, enqueuing for retry:", error);
-    await enqueueWardenSync("delete", tuples, error);
-  }
+  await syncTuples("delete", tuples, deps);
 }
 
 /**
