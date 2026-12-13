@@ -8,7 +8,7 @@
  * input.
  */
 
-import { SAY_LESS_URL } from "lib/config/env.config";
+import { SAY_LESS_API_KEY, SAY_LESS_URL } from "lib/config/env.config";
 
 interface ModerationResult {
   flagged: boolean;
@@ -31,7 +31,10 @@ export const moderateText = async (text: string): Promise<ModerationResult> => {
   try {
     const response = await fetch(`${SAY_LESS_URL}/check`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(SAY_LESS_API_KEY ? { "x-api-key": SAY_LESS_API_KEY } : {}),
+      },
       body: JSON.stringify({ text }),
     });
     if (!response.ok) {

@@ -59,6 +59,8 @@ export const {
   // Content moderation (Say Less). When unset, moderation is a noop (content
   // always allowed).
   SAY_LESS_URL,
+  // Key Say Less identifies this service by, sent as `x-api-key`
+  SAY_LESS_API_KEY,
   // Image moderation (See Less). When unset, image moderation is a noop. URL of
   // the See Less service plus the API key it authenticates callers with.
   SEE_LESS_API_URL,
@@ -131,6 +133,10 @@ if (!isEmailIngestionEnabled)
   );
 if (!SAY_LESS_URL)
   console.warn("SAY_LESS_URL not set, content moderation disabled");
+else if (!SAY_LESS_API_KEY)
+  console.warn(
+    "SAY_LESS_API_KEY not set, moderation checks are sent to Say Less without a key",
+  );
 if (!SEE_LESS_API_URL)
   console.warn("SEE_LESS_API_URL not set, image moderation disabled");
 if (!isNotificationsEnabled)
