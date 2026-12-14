@@ -11,6 +11,7 @@ import {
 import { fetchWithOutageGrace } from "lib/auth/userInfoOutage";
 import { AUTH_BASE_URL, isDevEnv, protectRoutes } from "lib/config/env.config";
 import { users } from "lib/db/schema";
+import { logSafeError } from "lib/logging/logSafeError";
 
 import type { ResolveUserFn } from "@envelop/generic-auth";
 import type { UserInfoClaims } from "@omnidotdev/providers";
@@ -163,7 +164,7 @@ const resolveUser: ResolveUserFn<SelectUser, GraphQLContext> = async (
     if (err instanceof AuthenticationError) {
       console.error(`[Auth] ${err.code}: ${err.message}`);
     } else {
-      console.error("[Auth] Unexpected error:", err);
+      console.error("[Auth] Unexpected error:", logSafeError(err));
     }
 
     return null;

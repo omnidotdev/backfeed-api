@@ -11,6 +11,7 @@
 import { EXPORTABLE } from "graphile-export";
 import { signals } from "lib/db/schema";
 import { buildPostProvenanceSignal } from "lib/feedback/signal";
+import { logSafeError } from "lib/logging/logSafeError";
 import { context, sideEffect } from "postgraphile/grafast";
 import { wrapPlans } from "postgraphile/utils";
 
@@ -19,7 +20,13 @@ import type { PlanWrapperFn } from "postgraphile/utils";
 
 const createProvenanceSignal = (): PlanWrapperFn =>
   EXPORTABLE(
-    (buildPostProvenanceSignal, context, sideEffect, signals): PlanWrapperFn =>
+    (
+      buildPostProvenanceSignal,
+      context,
+      logSafeError,
+      sideEffect,
+      signals,
+    ): PlanWrapperFn =>
       (plan, _, fieldArgs) => {
         const $result = plan();
         const $input = fieldArgs.getRaw(["input", "post"]);
@@ -53,14 +60,14 @@ const createProvenanceSignal = (): PlanWrapperFn =>
           } catch (error) {
             console.error(
               "[Signal Provenance] Failed to record provenance signal:",
-              error,
+              logSafeError(error),
             );
           }
         });
 
         return $result;
       },
-    [buildPostProvenanceSignal, context, sideEffect, signals],
+    [buildPostProvenanceSignal, context, logSafeError, sideEffect, signals],
   );
 
 /**
