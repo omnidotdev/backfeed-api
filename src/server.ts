@@ -35,8 +35,10 @@ import {
   armorPlugin,
   authenticationPlugin,
   organizationsPlugin,
+  useSafeQueryErrors,
 } from "lib/graphql/plugins";
 import idpWebhook from "lib/idp/webhooks";
+import { safeYogaLogger } from "lib/logging/logSafeError";
 import attachmentServeRoutes from "lib/media/serve.route";
 import attachmentUploadRoutes from "lib/media/upload.route";
 import { createRateLimit } from "lib/middleware/rateLimit";
@@ -146,11 +148,17 @@ async function startServer(): Promise<void> {
         context: createGraphqlContext,
         // only enable web UIs in development
         graphiql: isDevEnv,
+        // Yoga logs the original of every error it masks, and a failed
+        // query's carries its parameters (a post, a user's email and name)
+        logging: safeYogaLogger,
         plugins: [
           ...armorPlugin,
           authenticationPlugin,
           // organizations plugin must run after authentication to access observer
           organizationsPlugin,
+          // Before the errors are detailed and traced: a failed query's
+          // message carries the query's parameters (a post, a user's email)
+          useSafeQueryErrors(),
           useMoreDetailedErrors(),
           // disable GraphQL schema introspection in production to mitigate reverse engineering
           isProdEnv && useDisableIntrospection(),

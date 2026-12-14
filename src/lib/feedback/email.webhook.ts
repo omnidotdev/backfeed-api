@@ -20,6 +20,7 @@ import {
 } from "lib/config/env.config";
 import { dbPool } from "lib/db/db";
 import { ingestEmail } from "lib/feedback/emailIngest";
+import { logSafeError } from "lib/logging/logSafeError";
 
 /** Verify an HMAC-SHA256 hex signature over the raw payload. */
 const verifySignature = (
@@ -98,7 +99,10 @@ const emailWebhook = new Elysia({ prefix: "/webhooks" }).post(
       set.status = 200;
       return { received: true, ...result };
     } catch (error) {
-      console.error("[Email Webhook] Failed to process inbound email:", error);
+      console.error(
+        "[Email Webhook] Failed to process inbound email:",
+        logSafeError(error),
+      );
       set.status = 500;
       return { error: "Internal Server Error" };
     }
