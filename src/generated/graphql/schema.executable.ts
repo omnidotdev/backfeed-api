@@ -19552,11 +19552,12 @@ export const objects = {
       myNotifications(_$root, fieldArgs) {
         const $limit = fieldArgs.getRaw("limit"),
           $observer = context().get("observer"),
+          $organizations = context().get("organizations"),
           $db = context().get("db");
-        return lambda([$limit, $observer, $db], async values => {
-          const [limit, observer, db] = values;
+        return lambda([$limit, $observer, $organizations, $db], async values => {
+          const [limit, observer, organizations, db] = values;
           if (!observer) throw new GraphQLError("Unauthorized");
-          return getNotifications(db, observer.id, limit ?? void 0);
+          return getNotifications(db, observer.id, memberOrganizationIds(observer, organizations), limit ?? void 0);
         }, !1);
       },
       node(_$root, fieldArgs) {
@@ -19944,11 +19945,12 @@ export const objects = {
       },
       unreadNotificationCount() {
         const $observer = context().get("observer"),
+          $organizations = context().get("organizations"),
           $db = context().get("db");
-        return lambda([$observer, $db], async values => {
-          const [observer, db] = values;
+        return lambda([$observer, $organizations, $db], async values => {
+          const [observer, organizations, db] = values;
           if (!observer) throw new GraphQLError("Unauthorized");
-          return getUnreadNotificationCount(db, observer.id);
+          return getUnreadNotificationCount(db, observer.id, memberOrganizationIds(observer, organizations));
         }, !1);
       },
       user(_$root, {
