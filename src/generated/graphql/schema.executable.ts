@@ -20,7 +20,7 @@ import { syncReferences } from "lib/feedback/syncReferences";
 import { FEATURE_KEYS, billingBypassOrgIds } from "lib/graphql/plugins/authorization/constants";
 import { applyProjectVisibility, isCommentVisible, isPostVisible, isProjectVisible, isVisibleTo, memberOrganizationIds, valueForWorkspace } from "lib/graphql/plugins/authorization/projectVisibility";
 import { deleteStorageObjects } from "lib/media/cleanupAttachments";
-import { moderateText } from "lib/moderation";
+import { moderateText, moderationRefusal } from "lib/moderation";
 import { getNotifications, getUnreadNotificationCount, markAllNotificationsRead, markNotificationsRead, notifyOnComment, notifyOnPostCreated, notifyOnReaction, notifyStatusChangeInApp } from "lib/notifications/center";
 import { notifyStatusChange } from "lib/notifications/notify";
 import { getNotificationPreference, setNotificationPreference } from "lib/notifications/preference";
@@ -130,7 +130,7 @@ const spec_postTag = {
     }
   },
   extensions: {
-    oid: "17327",
+    oid: "17223",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -212,7 +212,7 @@ const spec_postStatusChange = {
     }
   },
   extensions: {
-    oid: "17401",
+    oid: "17297",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -301,7 +301,7 @@ const spec_reaction = {
     }
   },
   extensions: {
-    oid: "17368",
+    oid: "17264",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -384,7 +384,7 @@ const spec_tag = {
     }
   },
   extensions: {
-    oid: "17336",
+    oid: "17232",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -457,7 +457,7 @@ const notificationPreferenceCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17426",
+    oid: "17322",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -556,7 +556,7 @@ const spec_comment = {
     }
   },
   extensions: {
-    oid: "16935",
+    oid: "16831",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -658,7 +658,7 @@ const spec_user = {
     }
   },
   extensions: {
-    oid: "17025",
+    oid: "16921",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -770,7 +770,7 @@ const spec_projectStatusConfig = {
     }
   },
   extensions: {
-    oid: "16999",
+    oid: "16895",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -864,7 +864,7 @@ const spec_projectLink = {
     }
   },
   extensions: {
-    oid: "17185",
+    oid: "17081",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -979,7 +979,7 @@ const notificationCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17476",
+    oid: "17372",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1000,7 +1000,7 @@ const voteTypeCodec = enumCodec({
   values: ["up", "down"],
   description: undefined,
   extensions: {
-    oid: "16918",
+    oid: "16814",
     pg: {
       serviceName: "main",
       schemaName: "public",
@@ -1093,7 +1093,7 @@ const spec_vote = {
     }
   },
   extensions: {
-    oid: "17041",
+    oid: "16937",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1213,7 +1213,7 @@ const spec_postReference = {
     }
   },
   extensions: {
-    oid: "17455",
+    oid: "17351",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1320,7 +1320,7 @@ const wardenSyncQueueCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17211",
+    oid: "17107",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1435,7 +1435,7 @@ const spec_signalCluster = {
     }
   },
   extensions: {
-    oid: "17280",
+    oid: "17176",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1582,7 +1582,7 @@ const spec_attachment = {
     }
   },
   extensions: {
-    oid: "17258",
+    oid: "17154",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1721,7 +1721,7 @@ const spec_statusTemplate = {
     }
   },
   extensions: {
-    oid: "17012",
+    oid: "16908",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1895,7 +1895,7 @@ const spec_signal = {
     }
   },
   extensions: {
-    oid: "17224",
+    oid: "17120",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2092,7 +2092,7 @@ const spec_post = {
     }
   },
   extensions: {
-    oid: "16966",
+    oid: "16862",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2258,7 +2258,7 @@ const spec_project = {
     }
   },
   extensions: {
-    oid: "16977",
+    oid: "16873",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -5299,10 +5299,8 @@ const planWrapper5 = (plan, _, fieldArgs) => {
     if (!observer) throw Error("Unauthorized");
     {
       if (input.userId !== observer.id) throw Error("Unauthorized");
-      const {
-        flagged
-      } = await moderateText(input.message ?? "");
-      if (flagged) throw Error("Comment flagged by content moderation");
+      const refusal = moderationRefusal(await moderateText(input.message ?? ""));
+      if (refusal) throw refusal;
       const postId = input.postId,
         post = await db.query.posts.findFirst({
           where(table, {

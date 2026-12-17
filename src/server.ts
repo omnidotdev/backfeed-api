@@ -9,7 +9,7 @@ import { useDisableIntrospection } from "@graphql-yoga/plugin-disable-introspect
 import { trace } from "@opentelemetry/api";
 import { Elysia } from "elysia";
 import { schema } from "generated/graphql/schema.executable";
-import { useGrafast, useMoreDetailedErrors } from "grafast/envelop";
+import { useGrafast } from "grafast/envelop";
 import { createAccountExportRoutes } from "lib/accountExport/accountExport.route";
 import { startWardenSyncPoller, stopWardenSyncPoller } from "lib/authz";
 import {
@@ -151,7 +151,9 @@ async function startServer(): Promise<void> {
           authenticationPlugin,
           // organizations plugin must run after authentication to access observer
           organizationsPlugin,
-          useMoreDetailedErrors(),
+          // Grafast's `useMoreDetailedErrors` stays out: it turns every error
+          // into a plain object before Yoga masks it, so even errors meant for
+          // the user (such as CONTENT_REFUSED) were masked
           // disable GraphQL schema introspection in production to mitigate reverse engineering
           isProdEnv && useDisableIntrospection(),
           isProdEnv &&

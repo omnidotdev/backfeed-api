@@ -1,6 +1,6 @@
 import { EXPORTABLE } from "graphile-export/helpers";
 import { checkPermission } from "lib/authz";
-import { moderateText } from "lib/moderation";
+import { moderateText, moderationRefusal } from "lib/moderation";
 import { context, sideEffect } from "postgraphile/grafast";
 import { wrapPlans } from "postgraphile/utils";
 
@@ -30,6 +30,7 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
       FEATURE_KEYS,
       isWithinLimit,
       moderateText,
+      moderationRefusal,
       isVisibleTo,
       memberOrganizationIds,
       propName,
@@ -55,12 +56,10 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
 
               // Moderate the comment body before it is created (rejects flagged
               // content; a noop that allows everything when moderation is disabled).
-              const { flagged } = await moderateText(
-                (input as InsertComment).message ?? "",
+              const refusal = moderationRefusal(
+                await moderateText((input as InsertComment).message ?? ""),
               );
-              if (flagged) {
-                throw new Error("Comment flagged by content moderation");
-              }
+              if (refusal) throw refusal;
 
               const postId = (input as InsertComment).postId;
 
@@ -149,6 +148,7 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
       FEATURE_KEYS,
       isWithinLimit,
       moderateText,
+      moderationRefusal,
       isVisibleTo,
       memberOrganizationIds,
       propName,
