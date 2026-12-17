@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { ConnectionStep, EdgeStep, ExecutableStep, Modifier, ObjectStep, __ValueStep, access, assertStep, bakedInputRuntime, connection, constant, context, createObjectAndApplyChildren, first, get as get2, inspect, isStep, lambda, listen, makeDecodeNodeId, makeGrafastSchema, markSyncAndSafe, object, rootValue, sideEffect } from "grafast";
 import { GraphQLError, Kind } from "graphql";
 import { checkPermission, deleteTuples, isAuthzEnabled, isOrganizationAdmin, writeTuples } from "lib/authz";
+import { projectTuples, projectWorkspaceTuple } from "lib/authz/projectTuples";
 import { signals, statusTemplates } from "lib/db/schema";
 import { isWithinLimit } from "lib/entitlements";
 import { changePostStatus, getPostRef } from "lib/feedback/changeStatus";
@@ -130,7 +131,7 @@ const spec_postTag = {
     }
   },
   extensions: {
-    oid: "17223",
+    oid: "17324",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -212,7 +213,7 @@ const spec_postStatusChange = {
     }
   },
   extensions: {
-    oid: "17297",
+    oid: "17412",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -301,7 +302,7 @@ const spec_reaction = {
     }
   },
   extensions: {
-    oid: "17264",
+    oid: "17374",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -384,7 +385,7 @@ const spec_tag = {
     }
   },
   extensions: {
-    oid: "17232",
+    oid: "17337",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -457,7 +458,7 @@ const notificationPreferenceCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17322",
+    oid: "17440",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -556,7 +557,7 @@ const spec_comment = {
     }
   },
   extensions: {
-    oid: "16831",
+    oid: "16833",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -658,7 +659,7 @@ const spec_user = {
     }
   },
   extensions: {
-    oid: "16921",
+    oid: "16965",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -770,7 +771,7 @@ const spec_projectStatusConfig = {
     }
   },
   extensions: {
-    oid: "16895",
+    oid: "16929",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -864,7 +865,7 @@ const spec_projectLink = {
     }
   },
   extensions: {
-    oid: "17081",
+    oid: "17146",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -979,7 +980,7 @@ const notificationCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17372",
+    oid: "17506",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1000,7 +1001,7 @@ const voteTypeCodec = enumCodec({
   values: ["up", "down"],
   description: undefined,
   extensions: {
-    oid: "16814",
+    oid: "16816",
     pg: {
       serviceName: "main",
       schemaName: "public",
@@ -1093,7 +1094,7 @@ const spec_vote = {
     }
   },
   extensions: {
-    oid: "16937",
+    oid: "16986",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1213,7 +1214,7 @@ const spec_postReference = {
     }
   },
   extensions: {
-    oid: "17351",
+    oid: "17477",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1320,7 +1321,7 @@ const wardenSyncQueueCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17107",
+    oid: "17180",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1435,7 +1436,7 @@ const spec_signalCluster = {
     }
   },
   extensions: {
-    oid: "17176",
+    oid: "17271",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1582,7 +1583,7 @@ const spec_attachment = {
     }
   },
   extensions: {
-    oid: "17154",
+    oid: "17241",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1721,7 +1722,7 @@ const spec_statusTemplate = {
     }
   },
   extensions: {
-    oid: "16908",
+    oid: "16946",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1895,7 +1896,7 @@ const spec_signal = {
     }
   },
   extensions: {
-    oid: "17120",
+    oid: "17200",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2092,7 +2093,7 @@ const spec_post = {
     }
   },
   extensions: {
-    oid: "16862",
+    oid: "16879",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2258,7 +2259,7 @@ const spec_project = {
     }
   },
   extensions: {
-    oid: "16873",
+    oid: "16896",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -6001,11 +6002,7 @@ const planWrapper20 = (plan, _, fieldArgs) => {
     const {
       organizationId
     } = input;
-    await writeTuples([{
-      user: `organization:${organizationId}`,
-      relation: "organization",
-      object: `project:${projectId}`
-    }]);
+    await writeTuples(projectTuples(projectId, organizationId));
   });
   return $result;
 };
@@ -8217,11 +8214,7 @@ const planWrapper71 = (plan, _, fieldArgs) => {
     $result = plan();
   sideEffect([$result, $projectId, $organizationId], async ([result, projectId, organizationId]) => {
     if (!result || !organizationId) return;
-    await deleteTuples([{
-      user: `organization:${organizationId}`,
-      relation: "organization",
-      object: `project:${projectId}`
-    }]);
+    await deleteTuples([projectWorkspaceTuple(projectId, organizationId)]);
   });
   return $result;
 };
