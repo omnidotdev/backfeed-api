@@ -8,7 +8,13 @@
  * input.
  */
 
+import { GraphQLError } from "graphql";
+
 import { SAY_LESS_API_KEY, SAY_LESS_URL } from "lib/config/env.config";
+
+/** Shown to the user when moderation refuses their text */
+const CONTENT_REFUSED_MESSAGE =
+  "This doesn't meet our content guidelines. Edit it and try again.";
 
 interface ModerationResult {
   flagged: boolean;
@@ -49,3 +55,18 @@ export const moderateText = async (text: string): Promise<ModerationResult> => {
     return { flagged: false };
   }
 };
+
+/**
+ * Map a moderation result to the error that rejects the write, or `null` to
+ * allow it. A `GraphQLError` with `CONTENT_REFUSED` passes Yoga's error
+ * masking, so the app can tell the user their text was refused without naming
+ * why
+ */
+export const moderationRefusal = (
+  result: ModerationResult,
+): GraphQLError | null =>
+  result.flagged
+    ? new GraphQLError(CONTENT_REFUSED_MESSAGE, {
+        extensions: { code: "CONTENT_REFUSED" },
+      })
+    : null;
