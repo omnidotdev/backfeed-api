@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import { constant, makeGrafastSchema, sideEffect } from "grafast";
 import { useGrafast } from "grafast/envelop";
 import { createYoga } from "graphql-yoga";
-
 import { moderationRefusal } from "lib/moderation";
 
 const CONTENT_REFUSED_MESSAGE =
