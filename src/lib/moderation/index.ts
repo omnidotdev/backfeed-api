@@ -9,7 +9,6 @@
  */
 
 import { GraphQLError } from "graphql";
-
 import { SAY_LESS_API_KEY, SAY_LESS_URL } from "lib/config/env.config";
 
 /** Shown to the user when moderation refuses their text */
