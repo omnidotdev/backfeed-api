@@ -20,6 +20,7 @@ import {
   isOrganizationAdmin,
   writeTuples,
 } from "lib/authz";
+import { projectTuples, projectWorkspaceTuple } from "lib/authz/projectTuples";
 import preset from "lib/config/graphile.config";
 import { signals, statusTemplates } from "lib/db/schema";
 import { checkOrganizationLimit, isWithinLimit } from "lib/entitlements";
@@ -207,6 +208,7 @@ const generateGraphqlSchema = async () => {
         isOrganizationAdmin,
         writeTuples,
       },
+      "lib/authz/projectTuples": { projectTuples, projectWorkspaceTuple },
       "lib/db/schema": { signals, statusTemplates },
       "lib/feedback/changeStatus": { changePostStatus, getPostRef },
       "lib/feedback/dedupe": { findSimilarPosts },

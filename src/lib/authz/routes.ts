@@ -4,11 +4,9 @@ import { Elysia } from "elysia";
 import { dbPool } from "lib/db/db";
 import { projects } from "lib/db/schema";
 
-interface TupleKey {
-  user: string;
-  relation: string;
-  object: string;
-}
+import { projectTuples, uniqueTuples } from "./projectTuples";
+
+import type { TupleKey } from "./types";
 
 /**
  * Export all authorization tuples from Backfeed's source of truth.
@@ -17,27 +15,20 @@ interface TupleKey {
  * Note: Member tuples (user→organization relationships) are NOT exported here.
  * Those are managed by IDP (Gatekeeper), which is the source of truth for
  * organization membership. This endpoint only exports Backfeed-specific resource
- * relationships (organization→project).
+ * relationships.
  *
- * Authorization model:
- * - organization:X has 'organization' relation on project:Y
- * - No intermediate workspace - projects belong directly to organizations
+ * Authorization model (see `projectTuples`):
+ * - organization:X has 'organization' relation on workspace:X
+ * - workspace:X has 'workspace' relation on project:Y
  */
 async function exportAllTuples(): Promise<TupleKey[]> {
-  const tuples: TupleKey[] = [];
+  const allProjects = await dbPool
+    .select({ id: projects.id, organizationId: projects.organizationId })
+    .from(projects);
 
-  // Project-organization relationships (project table)
-  // organization:X has 'organization' relation on project:Y
-  const allProjects = await dbPool.select().from(projects);
-  for (const p of allProjects) {
-    tuples.push({
-      user: `organization:${p.organizationId}`,
-      relation: "organization",
-      object: `project:${p.id}`,
-    });
-  }
-
-  return tuples;
+  return uniqueTuples(
+    allProjects.flatMap((p) => projectTuples(p.id, p.organizationId)),
+  );
 }
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest();
