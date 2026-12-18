@@ -113,6 +113,7 @@ function recordBillingAccount(
  * FALLBACK ONLY: every value mirrors the product catalog SSOT (omni-api
  * planConfigs, backfeed block); edit the catalog first, then this map
  */
+// catalog-snapshot: backfeed max_projects max_feedback_users max_comments_per_post max_members max_admins (omni-api planConfigs.ts)
 const DEFAULT_LIMITS: Record<string, Record<string, number>> = {
   max_projects: { free: 2 },
   // -1 = unlimited, mirroring the product catalog SSOT (omni-api planConfigs:
