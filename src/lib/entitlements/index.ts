@@ -127,9 +127,9 @@ const DEFAULT_LIMITS: Record<string, Record<string, number>> = {
 };
 
 /** Tier type */
-type Tier = "free" | "pro" | "team" | "enterprise";
+type Tier = "free" | "pro" | "team";
 
-const TIERS: readonly string[] = ["free", "pro", "team", "enterprise"];
+const TIERS: readonly string[] = ["free", "pro", "team"];
 
 const isTier = (value: string): value is Tier => TIERS.includes(value);
 
