@@ -1,40 +1,81 @@
 import { useGenericAuth } from "@envelop/generic-auth";
-import { verifyAccessToken as verifyJwt } from "@omnidotdev/providers";
 import {
   AuthenticationError,
+  createAccessTokenVerifier,
   createAuthQueryClient,
   createGetOrganizationClaimsFromCache,
   extractBearerToken,
   isIntrospectionQuery,
-  validateClaims,
+  resolveAccessTokenMode,
 } from "@omnidotdev/providers/graphql";
-import { fetchWithOutageGrace } from "lib/auth/userInfoOutage";
-import { AUTH_BASE_URL, isDevEnv, protectRoutes } from "lib/config/env.config";
+import {
+  AUTH_AUDIENCE,
+  AUTH_AUDIENCE_MODE,
+  AUTH_BASE_URL,
+  AUTH_CLIENT_IDS,
+  isDevEnv,
+  protectRoutes,
+} from "lib/config/env.config";
 import { users } from "lib/db/schema";
 
 import type { ResolveUserFn } from "@envelop/generic-auth";
-import type { UserInfoClaims } from "@omnidotdev/providers";
+import type {
+  AccessTokenVerifier,
+  AccessTokenVerifierConfig,
+} from "@omnidotdev/providers/graphql";
 import type { InsertUser, SelectUser } from "lib/db/schema";
 import type { GraphQLContext } from "lib/graphql/createGraphqlContext";
 
 /**
- * Userinfo claims are cached per token for 30 seconds and dropped a minute
- * after their last fetch (set per query below), so a token the IDP stops
+ * Userinfo cache shared by the access token verifier and the organizations
+ * plugin. Claims are cached per token for 30 seconds, so a token the IDP stops
  * honoring (expired, or revoked at sign-out) stops authenticating within 30
- * seconds. The entry outlives the request that fetched it, so the
+ * seconds; the entry outlives the request that fetched it, so the
  * organizations plugin still reads it later in the same request
  */
-const queryClient = createAuthQueryClient();
+const authQueryClient = createAuthQueryClient();
 
 /** Extract organization claims from cached userinfo for a given access token */
 export const getOrganizationClaimsFromCache =
-  createGetOrganizationClaimsFromCache(queryClient);
+  createGetOrganizationClaimsFromCache(authQueryClient);
+
+/** Backfeed's own resource identifier, the audience its JWTs carry */
+const DEFAULT_AUDIENCE = "https://api.backfeed.omni.dev";
 
 /**
- * Verify JWT signature using Gatekeeper's JWKS endpoint.
- * Delegates to shared @omnidotdev/providers verification.
+ * Create Backfeed's Gatekeeper access token verifier from env values. A JWT
+ * must name Backfeed in its audience (`AUTH_AUDIENCE`) and an opaque token
+ * must come from one of Backfeed's own clients (`AUTH_CLIENT_IDS`); a token
+ * refused only by that policy is logged, not refused, until
+ * `AUTH_AUDIENCE_MODE=enforce`
+ * @param config - Raw env values, plus overrides for tests
  */
-async function verifyAccessToken(token: string): Promise<UserInfoClaims> {
+export const createBackfeedTokenVerifier = ({
+  audience,
+  mode,
+  ...config
+}: Omit<AccessTokenVerifierConfig, "audience" | "mode"> & {
+  /** Raw comma-separated `AUTH_AUDIENCE` */
+  audience?: string;
+  /** Raw `AUTH_AUDIENCE_MODE` */
+  mode?: string;
+}): AccessTokenVerifier =>
+  createAccessTokenVerifier({
+    ...config,
+    audience: (audience?.trim() || DEFAULT_AUDIENCE)
+      .split(",")
+      .map((value) => value.trim()),
+    mode: resolveAccessTokenMode(mode),
+  });
+
+/** Backfeed's verifier, created on first use so scripts load without AUTH_BASE_URL */
+let accessTokenVerifier: AccessTokenVerifier | null = null;
+
+/**
+ * Verify a bearer token presented to Backfeed and resolve its userinfo claims
+ * @throws {AuthenticationError} When the token is refused or cannot be checked
+ */
+export const verifyBackfeedAccessToken = async (token: string) => {
   if (!AUTH_BASE_URL) {
     throw new AuthenticationError(
       "AUTH_BASE_URL is not configured",
@@ -42,133 +83,89 @@ async function verifyAccessToken(token: string): Promise<UserInfoClaims> {
     );
   }
 
-  return verifyJwt(token, { authBaseUrl: AUTH_BASE_URL });
-}
+  accessTokenVerifier ??= createBackfeedTokenVerifier({
+    authBaseUrl: AUTH_BASE_URL,
+    audience: AUTH_AUDIENCE,
+    clientIds: AUTH_CLIENT_IDS,
+    mode: AUTH_AUDIENCE_MODE,
+    queryClient: authQueryClient,
+  });
+
+  return (await accessTokenVerifier.verify(token)).claims;
+};
 
 /**
  * Validate user session and resolve user if successful.
  * @see https://the-guild.dev/graphql/envelop/plugins/use-generic-auth#getting-started
  */
-const resolveUser: ResolveUserFn<SelectUser, GraphQLContext> = async (
-  context,
-) => {
-  try {
-    const accessToken = extractBearerToken(
-      context.request.headers.get("authorization"),
-    );
-
-    if (!accessToken) {
-      if (!protectRoutes) return null;
-
-      // Allow unauthenticated introspection queries in development (e.g., for graphql-codegen)
-      if (isDevEnv) {
-        const params = (context as { params?: { query?: string } }).params;
-        if (isIntrospectionQuery(params?.query)) return null;
-      }
-
-      throw new AuthenticationError(
-        "Invalid or missing access token",
-        "MISSING_TOKEN",
+export const createResolveUser =
+  (
+    verify: typeof verifyBackfeedAccessToken,
+  ): ResolveUserFn<SelectUser, GraphQLContext> =>
+  async (context) => {
+    try {
+      const accessToken = extractBearerToken(
+        context.request.headers.get("authorization"),
       );
-    }
 
-    // Better Auth OIDC access tokens are opaque tokens, not JWTs.
-    // Validation is done via the userinfo endpoint which verifies the token server-side.
-    // If the access token looks like a JWT (3 dot-separated parts), we can optionally
-    // verify it for additional security, but this is not required.
-    const isJwtFormat = accessToken.split(".").length === 3;
-    if (isJwtFormat) {
-      try {
-        const verifiedPayload = await verifyAccessToken(accessToken);
-        validateClaims(verifiedPayload, { expectedIssuer: AUTH_BASE_URL });
-      } catch (jwtError) {
-        // JWT verification failed - this is expected for opaque tokens
-        // Continue with userinfo validation which will definitively validate the token
-        console.warn(
-          "[Auth] JWT verification skipped (opaque token):",
-          jwtError instanceof Error ? jwtError.message : jwtError,
-        );
-      }
-    }
+      if (!accessToken) {
+        if (!protectRoutes) return null;
 
-    // Fetch user claims from userinfo endpoint - this validates the access token
-    // and provides the authoritative user identity claims. fetchQuery honors
-    // staleTime; ensureQueryData would serve the cached claims for the life of
-    // the process (queries are never garbage collected on a server by default),
-    // so an expired or revoked token would keep authenticating
-    const claims = await fetchWithOutageGrace(queryClient, {
-      queryKey: ["UserInfo", { accessToken }],
-      staleTime: 30_000,
-      gcTime: 60_000,
-      queryFn: async () => {
-        const response = await fetch(`${AUTH_BASE_URL}/oauth2/userinfo`, {
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-          },
-          signal: AbortSignal.timeout(10_000),
-        });
-
-        if (!response.ok) {
-          throw new AuthenticationError(
-            `Userinfo request failed (${response.status})`,
-            "USERINFO_FAILED",
-          );
+        // Allow unauthenticated introspection queries in development (e.g., for graphql-codegen)
+        if (isDevEnv) {
+          const params = (context as { params?: { query?: string } }).params;
+          if (isIntrospectionQuery(params?.query)) return null;
         }
 
-        const userInfoClaims: UserInfoClaims = await response.json();
+        throw new AuthenticationError(
+          "Invalid or missing access token",
+          "MISSING_TOKEN",
+        );
+      }
 
-        return userInfoClaims;
-      },
-    });
+      // A JWT must be a Backfeed access token (signature, issuer, audience,
+      // `scope`); every token is then checked by userinfo, cached for 30 seconds
+      const claims = await verify(accessToken);
 
-    if (!claims) {
-      if (!protectRoutes) return null;
+      if (!claims.email)
+        throw new AuthenticationError(
+          "Missing required 'email' claim",
+          "MISSING_EMAIL_CLAIM",
+        );
 
-      throw new AuthenticationError(
-        "Invalid access token or request failed",
-        "INVALID_CLAIMS",
-      );
+      const insertedUser: InsertUser = {
+        identityProviderId: claims.sub,
+        name: claims.name ?? claims.preferred_username ?? claims.email,
+        username: claims.preferred_username,
+        avatarUrl: claims.picture,
+        email: claims.email,
+      };
+
+      const { identityProviderId, ...rest } = insertedUser;
+
+      const [user] = await context.db
+        .insert(users)
+        .values(insertedUser)
+        .onConflictDoUpdate({
+          target: users.identityProviderId,
+          set: {
+            ...rest,
+            updatedAt: new Date().toISOString(),
+          },
+        })
+        .returning();
+
+      return user;
+    } catch (err) {
+      if (err instanceof AuthenticationError) {
+        console.error(`[Auth] ${err.code}: ${err.message}`);
+      } else {
+        console.error("[Auth] Unexpected error:", err);
+      }
+
+      return null;
     }
-
-    if (!claims.email)
-      throw new AuthenticationError(
-        "Missing required 'email' claim",
-        "MISSING_EMAIL_CLAIM",
-      );
-
-    const insertedUser: InsertUser = {
-      identityProviderId: claims.sub,
-      name: claims.name ?? claims.preferred_username ?? claims.email,
-      username: claims.preferred_username,
-      avatarUrl: claims.picture,
-      email: claims.email,
-    };
-
-    const { identityProviderId, ...rest } = insertedUser;
-
-    const [user] = await context.db
-      .insert(users)
-      .values(insertedUser)
-      .onConflictDoUpdate({
-        target: users.identityProviderId,
-        set: {
-          ...rest,
-          updatedAt: new Date().toISOString(),
-        },
-      })
-      .returning();
-
-    return user;
-  } catch (err) {
-    if (err instanceof AuthenticationError) {
-      console.error(`[Auth] ${err.code}: ${err.message}`);
-    } else {
-      console.error("[Auth] Unexpected error:", err);
-    }
-
-    return null;
-  }
-};
+  };
 
 /**
  * Authentication plugin.
@@ -180,7 +177,7 @@ const resolveUser: ResolveUserFn<SelectUser, GraphQLContext> = async (
  */
 const authenticationPlugin = useGenericAuth({
   contextFieldName: "observer",
-  resolveUserFn: resolveUser,
+  resolveUserFn: createResolveUser(verifyBackfeedAccessToken),
   mode: "resolve-only",
 });
 

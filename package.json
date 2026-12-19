@@ -42,7 +42,7 @@
     "@graphile/pg-aggregates": "^0.2.0-rc.1",
     "@graphile/simplify-inflection": "^8.0.0-rc.2",
     "@graphql-yoga/plugin-disable-introspection": "^2.19.0",
-    "@omnidotdev/providers": "github:omnidotdev/providers#v0.25.3",
+    "@omnidotdev/providers": "github:omnidotdev/providers#v0.37.0",
     "@omnidotdev/search": "github:omnidotdev/search",
     "@opentelemetry/api": "^1.10.0",
     "@opentelemetry/auto-instrumentations-node": "^0.84.0",
@@ -79,6 +79,7 @@
     "@types/pg": "^8.16.0",
     "drizzle-kit": "^0.31.8",
     "husky": "^9.1.7",
+    "jose": "^6.2.2",
     "knip": "^5.80.2",
     "replace-in-file": "^8.4.0",
     "typescript": "^5.9.3"

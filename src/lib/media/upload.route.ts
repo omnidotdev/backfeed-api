@@ -12,11 +12,8 @@ import { randomUUID } from "node:crypto";
 
 import { extractBearerToken } from "@omnidotdev/providers/graphql";
 import { Elysia, t } from "elysia";
-import {
-  AUTH_BASE_URL,
-  PUBLIC_API_URL,
-  protectRoutes,
-} from "lib/config/env.config";
+import { PUBLIC_API_URL, protectRoutes } from "lib/config/env.config";
+import { verifyBackfeedAccessToken } from "lib/graphql/plugins/authentication.plugin";
 import { moderateImage } from "lib/moderation/image";
 import { storage } from "lib/providers";
 
@@ -27,23 +24,18 @@ import { generateLqip } from "./transform";
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
 /**
- * Resolve the uploader's subject (IDP id) from a bearer token via the
- * userinfo endpoint. Returns null when the token is missing or invalid.
+ * Resolve the uploader's subject (IDP id) from a bearer token, checked the
+ * same way as a GraphQL request (audience for a JWT, then userinfo). Returns
+ * null when the token is missing, refused or cannot be checked.
  */
 const resolveSubject = async (
   authorization: string | null,
 ): Promise<string | null> => {
   const token = extractBearerToken(authorization);
-  if (!token || !AUTH_BASE_URL) return null;
+  if (!token) return null;
 
   try {
-    const response = await fetch(`${AUTH_BASE_URL}/oauth2/userinfo`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!response.ok) return null;
-
-    const claims = (await response.json()) as { sub?: string };
-    return claims.sub ?? null;
+    return (await verifyBackfeedAccessToken(token)).sub;
   } catch {
     return null;
   }
