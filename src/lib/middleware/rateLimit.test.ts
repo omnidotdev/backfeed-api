@@ -172,3 +172,39 @@ describe("per-IP rate limit", () => {
     expect(read).toBe(false);
   });
 });
+
+describe("per-IP rate limit client address", () => {
+  /** An app behind the default key generator */
+  const createKeyedApp = () =>
+    new Elysia()
+      .use(createRateLimit({ max: 1 }))
+      .post("/graphql", () => ({ data: null }));
+
+  const from = (forwardedFor: string, realIp?: string) =>
+    new Request("http://localhost/graphql", {
+      method: "POST",
+      headers: {
+        "x-forwarded-for": forwardedFor,
+        ...(realIp ? { "x-real-ip": realIp } : {}),
+      },
+    });
+
+  it("gives each client the ingress recorded its own budget", async () => {
+    const app = createKeyedApp();
+
+    expect((await app.handle(from("198.51.100.1"))).status).toBe(200);
+    expect((await app.handle(from("198.51.100.1"))).status).toBe(429);
+    expect((await app.handle(from("198.51.100.2"))).status).toBe(200);
+  });
+
+  it("ignores client-written x-forwarded-for entries and x-real-ip", async () => {
+    const app = createKeyedApp();
+
+    expect(
+      (await app.handle(from("1.1.1.1, 198.51.100.3", "10.0.0.1"))).status,
+    ).toBe(200);
+    expect(
+      (await app.handle(from("2.2.2.2, 198.51.100.3", "10.0.0.2"))).status,
+    ).toBe(429);
+  });
+});
