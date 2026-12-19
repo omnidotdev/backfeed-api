@@ -10,6 +10,13 @@ export const {
   PROTECT_ROUTES,
   CHECKOUT_SUCCESS_URL,
   AUTH_BASE_URL,
+  // Comma-separated audiences a JWT access token must carry (defaults to
+  // https://api.backfeed.omni.dev). Opaque tokens carry none and are checked
+  // by userinfo
+  AUTH_AUDIENCE,
+  // `log` (default) accepts a JWT for another audience and logs it; `enforce`
+  // refuses it
+  AUTH_AUDIENCE_MODE,
   GRAPHQL_MAX_COMPLEXITY_COST,
   CORS_ALLOWED_ORIGINS,
   BILLING_BYPASS_ORG_IDS,
