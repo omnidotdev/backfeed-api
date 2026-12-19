@@ -31,10 +31,10 @@ let strangerKey: CryptoKey;
 let jwks: JWTVerifyGetKey;
 
 beforeAll(async () => {
-  const pair = await generateKeyPair("RS256");
+  const pair = await generateKeyPair("EdDSA");
   privateKey = pair.privateKey;
-  strangerKey = (await generateKeyPair("RS256")).privateKey;
-  const jwk = { ...(await exportJWK(pair.publicKey)), kid: "k1", alg: "RS256" };
+  strangerKey = (await generateKeyPair("EdDSA")).privateKey;
+  const jwk = { ...(await exportJWK(pair.publicKey)), kid: "k1", alg: "EdDSA" };
   jwks = createLocalJWKSet({ keys: [jwk] });
 });
 
@@ -45,7 +45,7 @@ afterEach(() => {
 /** A token signed the way Gatekeeper signs one */
 const sign = (payload: JWTPayload, key: CryptoKey = privateKey) =>
   new SignJWT(payload)
-    .setProtectedHeader({ alg: "RS256", kid: "k1" })
+    .setProtectedHeader({ alg: "EdDSA", kid: "k1" })
     .setIssuedAt()
     .setExpirationTime("10m")
     .sign(key);
@@ -283,5 +283,52 @@ describe("GraphQL authentication token policy", () => {
     expect(
       (await verifier.verify(await accessToken(BACKFEED))).claims.sub,
     ).toBe(user.identityProviderId);
+  });
+
+  test("signs out a JWT signed with another algorithm, even with a trusted key id", async () => {
+    const { resolve, calls } = setup("enforce");
+    const { privateKey: rsaKey } = await generateKeyPair("RS256");
+    const token = await new SignJWT({
+      iss: ISSUER,
+      sub: user.identityProviderId,
+      aud: BACKFEED,
+      azp: BACKFEED_CLIENT,
+      scope: "openid",
+    })
+      .setProtectedHeader({ alg: "RS256", kid: "k1" })
+      .setIssuedAt()
+      .setExpirationTime("10m")
+      .sign(rsaKey);
+
+    expect(await resolve(token)).toBeNull();
+    expect(calls).toEqual([]);
+  });
+
+  test("refuses every opaque token in enforce mode when AUTH_CLIENT_IDS is unset, and says so", async () => {
+    const errors: string[] = [];
+    let userinfoCalls = 0;
+    const verifier = createBackfeedTokenVerifier({
+      authBaseUrl: ISSUER,
+      audience: undefined,
+      mode: "enforce",
+      jwks,
+      fetch: (async () => {
+        userinfoCalls++;
+        return Response.json({
+          sub: user.identityProviderId,
+          azp: BACKFEED_CLIENT,
+        });
+      }) as unknown as typeof fetch,
+      logger: {
+        info: () => {},
+        warn: () => {},
+        error: (message) => errors.push(message),
+      },
+    });
+
+    await expect(verifier.verify("opaque-unbound")).rejects.toThrow();
+    expect(userinfoCalls).toBe(0);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("AUTH_CLIENT_IDS");
   });
 });
