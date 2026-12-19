@@ -12,8 +12,8 @@ import { randomUUID } from "node:crypto";
 
 import { extractBearerToken } from "@omnidotdev/providers/graphql";
 import { Elysia, t } from "elysia";
-import { verifyBackfeedAccessToken } from "lib/auth/accessToken";
 import { PUBLIC_API_URL, protectRoutes } from "lib/config/env.config";
+import { verifyBackfeedAccessToken } from "lib/graphql/plugins/authentication.plugin";
 import { moderateImage } from "lib/moderation/image";
 import { storage } from "lib/providers";
 

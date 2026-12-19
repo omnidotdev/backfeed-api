@@ -14,8 +14,12 @@ export const {
   // https://api.backfeed.omni.dev). Opaque tokens carry none and are checked
   // by userinfo
   AUTH_AUDIENCE,
-  // `log` (default) accepts a JWT for another audience and logs it; `enforce`
-  // refuses it
+  // Comma-separated OAuth client ids of Backfeed's own sign-in clients. An
+  // opaque token from any other client is logged or refused (see
+  // AUTH_AUDIENCE_MODE). Unset accepts opaque tokens from any client
+  AUTH_CLIENT_IDS,
+  // `log` (default) accepts a token issued for another API or client and logs
+  // it; `enforce` refuses it
   AUTH_AUDIENCE_MODE,
   GRAPHQL_MAX_COMPLEXITY_COST,
   CORS_ALLOWED_ORIGINS,
