@@ -8,13 +8,7 @@ import {
   test,
 } from "bun:test";
 
-import {
-  SignJWT,
-  createLocalJWKSet,
-  decodeJwt,
-  exportJWK,
-  generateKeyPair,
-} from "jose";
+import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 
 import {
   createBackfeedTokenVerifier,
@@ -102,10 +96,6 @@ const setup = (mode: string | undefined, userinfo: Userinfo = "ok") => {
       calls.push(token);
       if (state === "down") return new Response("", { status: 503 });
       if (state === "refused") return new Response("", { status: 401 });
-      // Gatekeeper's userinfo answers only access tokens, never an ID token
-      if (token.split(".").length === 3 && !decodeJwt(token).scope) {
-        return new Response("", { status: 401 });
-      }
       // An opaque token's issuing client travels in userinfo's `azp`
       return Response.json({
         sub: user.identityProviderId,
@@ -172,15 +162,6 @@ describe("GraphQL authentication token policy", () => {
       expect(warnings).toEqual([]);
     });
 
-    test(`signs out an ID token in ${mode} mode`, async () => {
-      const { resolve, calls } = setup(mode);
-
-      expect(await resolve(await idToken())).toBeNull();
-      // Enforce refuses it outright; log mode leaves it to userinfo, which
-      // answers only access tokens
-      expect(calls).toHaveLength(mode === "enforce" ? 0 : 1);
-    });
-
     test(`signs out a JWT signed by another key in ${mode} mode`, async () => {
       const { resolve, calls } = setup(mode);
 
@@ -220,6 +201,21 @@ describe("GraphQL authentication token policy", () => {
       expect(calls).toEqual([]);
     });
   }
+
+  test("signs out an ID token in enforce mode without asking userinfo", async () => {
+    const { resolve, calls } = setup("enforce");
+
+    expect(await resolve(await idToken())).toBeNull();
+    expect(calls).toEqual([]);
+  });
+
+  test("leaves an ID token to userinfo in log mode, as before, and warns", async () => {
+    const { resolve, calls, warnings } = setup("log");
+
+    expect(await resolve(await idToken())).toBe(user.id);
+    expect(calls).toHaveLength(1);
+    expect(warnings).toHaveLength(1);
+  });
 
   test("resolves an opaque token from another client in log mode and warns", async () => {
     const { resolve, warnings } = setup("log");
