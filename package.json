@@ -70,7 +70,7 @@
     "unleash-client": "^6.9.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@changesets/changelog-github": "^1.0.0",
     "@changesets/cli": "^3.0.1",
     "@envelop/types": "^5.2.1",
