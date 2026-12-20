@@ -7,7 +7,13 @@
  * fail OPEN (allow) so an outage never blocks legitimate uploads.
  */
 
+import {
+  CONTENT_REFUSED,
+  contentCheckRefusal,
+} from "@omnidotdev/providers/content-check";
 import { SEE_LESS_API_KEY, SEE_LESS_API_URL } from "lib/config/env.config";
+
+import type { ContentCheckRefusal } from "@omnidotdev/providers/content-check";
 
 /** See Less verdict: allow outright, block hard, or allow-but-queue for review. */
 type ImageVerdict = "allow" | "block" | "review";
@@ -73,3 +79,16 @@ export const moderateImage = async (
     return { verdict: "allow" };
   }
 };
+
+/**
+ * Map an image moderation result to the refusal that rejects the upload, or
+ * `null` to allow it. Only a hard "block" refuses; the fleet content check
+ * code and message never name the category, score or case id, which stay in
+ * the logs
+ */
+export const imageRefusal = (
+  result: ImageModerationResult,
+): ContentCheckRefusal | null =>
+  result.verdict === "block"
+    ? contentCheckRefusal(CONTENT_REFUSED, { kind: "image" })
+    : null;
