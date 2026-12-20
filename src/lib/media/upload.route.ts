@@ -14,7 +14,7 @@ import { extractBearerToken } from "@omnidotdev/providers/graphql";
 import { Elysia, t } from "elysia";
 import { PUBLIC_API_URL, protectRoutes } from "lib/config/env.config";
 import { verifyBackfeedAccessToken } from "lib/graphql/plugins/authentication.plugin";
-import { moderateImage } from "lib/moderation/image";
+import { imageRefusal, moderateImage } from "lib/moderation/image";
 import { storage } from "lib/providers";
 
 import { extensionForMimeType, validateUpload } from "./mediaConfig";
@@ -75,10 +75,10 @@ const attachmentUploadRoutes = new Elysia({ prefix: "/api/attachments" }).post(
     // Screen images through See Less before storing. A hard "block" verdict
     // rejects the upload; lesser verdicts are allowed through. Fails open
     if (validation.kind === "image") {
-      const { verdict } = await moderateImage(buffer, file.type);
-      if (verdict === "block") {
-        set.status = 422;
-        return { error: "Image rejected by content moderation" };
+      const refusal = imageRefusal(await moderateImage(buffer, file.type));
+      if (refusal) {
+        set.status = refusal.status;
+        return { code: refusal.code, error: refusal.error };
       }
     }
 

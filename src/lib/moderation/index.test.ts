@@ -6,7 +6,7 @@ import { createYoga } from "graphql-yoga";
 import { moderationRefusal } from "lib/moderation";
 
 const CONTENT_REFUSED_MESSAGE =
-  "This doesn't meet our content guidelines. Edit it and try again.";
+  "This text didn't pass Omni's content check. Try different wording. If you think this is a mistake, contact support@omni.dev.";
 
 describe("moderationRefusal", () => {
   test("refuses flagged text with CONTENT_REFUSED", () => {

@@ -8,12 +8,21 @@
  * input.
  */
 
+import {
+  CONTENT_REFUSED,
+  contentCheckGraphQLCode,
+  contentCheckMessage,
+} from "@omnidotdev/providers/content-check";
 import { GraphQLError } from "graphql";
 import { SAY_LESS_API_KEY, SAY_LESS_URL } from "lib/config/env.config";
 
-/** Shown to the user when moderation refuses their text */
-const CONTENT_REFUSED_MESSAGE =
-  "This doesn't meet our content guidelines. Edit it and try again.";
+/**
+ * Shown to the user when moderation refuses their text: the fleet content
+ * check message, which names no service, category or score
+ */
+const CONTENT_REFUSED_MESSAGE = contentCheckMessage(CONTENT_REFUSED, {
+  kind: "text",
+});
 
 interface ModerationResult {
   flagged: boolean;
@@ -66,6 +75,6 @@ export const moderationRefusal = (
 ): GraphQLError | null =>
   result.flagged
     ? new GraphQLError(CONTENT_REFUSED_MESSAGE, {
-        extensions: { code: "CONTENT_REFUSED" },
+        extensions: { code: contentCheckGraphQLCode(CONTENT_REFUSED) },
       })
     : null;
