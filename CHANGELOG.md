@@ -1,5 +1,41 @@
 # @omnidotdev/backfeed-api
 
+## 0.2.0
+
+### Minor Changes
+
+- [#163](https://github.com/omnidotdev/backfeed-api/pull/163) [`cb54425`](https://github.com/omnidotdev/backfeed-api/commit/cb54425b3e5ed057e3fe25761953721662bf8381) Thanks [@coopbri](https://github.com/coopbri)! - Comments and images that don't pass Omni's content check now say so plainly, with a next step and a support contact.
+
+### Patch Changes
+
+- [#148](https://github.com/omnidotdev/backfeed-api/pull/148) [`3132cae`](https://github.com/omnidotdev/backfeed-api/commit/3132cae5e2e3fe029766a28348e7df98e0c91f21) Thanks [@coopbri](https://github.com/coopbri)! - Creates can no longer make rows for another user or point them at another workspace. `createAttachment` now requires the caller as the uploader and a file from the caller's own uploads, and `updateAttachment` no longer accepts `storageKey`. `createProjectStatusConfig` and `changePostStatus` only accept the workspace's own statuses, a reply must be on the same post as its parent comment, and `ingestSignal` only routes to the workspace's own projects. Posts no longer accept `duplicateOfId` or `clusterId`, which signal promotion sets. `createUser` is refused, since accounts are created at sign-in.
+
+- [#158](https://github.com/omnidotdev/backfeed-api/pull/158) [`2732975`](https://github.com/omnidotdev/backfeed-api/commit/2732975feca042fd63648f320317b0b1985dc888) Thanks [@coopbri](https://github.com/coopbri)! - Removes the unused Enterprise tier, which no Backfeed plan offers.
+
+- [#152](https://github.com/omnidotdev/backfeed-api/pull/152) [`0ba0d9d`](https://github.com/omnidotdev/backfeed-api/commit/0ba0d9dc37761ccb8d3b4f0700dd276de4051429) Thanks [@coopbri](https://github.com/coopbri)! - Security: dependency update. The GraphQL server now runs GraphQL Yoga 5, the version the API is built and tested against, instead of an older copy with an unpatched dependency advisory. Errors for malformed or invalid GraphQL requests now include an error code (`extensions.code`)
+
+- [#145](https://github.com/omnidotdev/backfeed-api/pull/145) [`a10de04`](https://github.com/omnidotdev/backfeed-api/commit/a10de045f276b35ee10af0fbb4ed27b65b3c434d) Thanks [@coopbri](https://github.com/coopbri)! - People's email addresses are no longer visible to other users or to anyone without an account. You can still see your own. Looking up, filtering or sorting users by email is no longer possible
+
+- [#155](https://github.com/omnidotdev/backfeed-api/pull/155) [`2b3a72f`](https://github.com/omnidotdev/backfeed-api/commit/2b3a72f45ba395aa6c1b678fcd11126083369832) Thanks [@coopbri](https://github.com/coopbri)! - When a comment or reply is not allowed, posting it now says so instead of showing a generic error.
+
+- [#154](https://github.com/omnidotdev/backfeed-api/pull/154) [`70f1106`](https://github.com/omnidotdev/backfeed-api/commit/70f11061c21817b2c708634dae7d0cea5931933f) Thanks [@coopbri](https://github.com/coopbri)! - Notifications about a post on a private project now only reach people who are still members of the workspace that owns it. Someone who upvoted, reported, commented on or was mentioned in a private post while a member no longer gets status emails or in-app notifications about it after leaving, and notifications they already had about it are hidden from their notification list and unread count. If membership cannot be checked, private posts send no notifications rather than risk reaching a former member. Public projects are unchanged.
+
+- [#149](https://github.com/omnidotdev/backfeed-api/pull/149) [`6849ad0`](https://github.com/omnidotdev/backfeed-api/commit/6849ad066fcc436d0c8803fb9c106004dc7df08b) Thanks [@coopbri](https://github.com/coopbri)! - Private projects are now private. A project with public visibility turned off, and everything in it (posts, comments, votes, reactions, tags, links, statuses, the status timeline, attachments and signals), can only be read by members of the workspace that owns it. Anyone else, signed in or not, gets nothing back, and duplicate suggestions no longer match a private project's posts. Public projects are unchanged. Filtering or sorting users and statuses by their related posts, comments, votes, reactions, attachments, signals or status changes is no longer possible.
+
+- [#156](https://github.com/omnidotdev/backfeed-api/pull/156) [`237d939`](https://github.com/omnidotdev/backfeed-api/commit/237d93971b4bf918633cf42e44d11204d33414b9) Thanks [@coopbri](https://github.com/coopbri)! - Projects now register with the authorization service through their workspace, in the shape it accepts, instead of a link it refused. Failed registrations waiting in the retry queue are resent in the new shape, and `bun authz:retry-dead` puts records that ran out of retries back in line.
+
+- [#162](https://github.com/omnidotdev/backfeed-api/pull/162) [`f3fc049`](https://github.com/omnidotdev/backfeed-api/commit/f3fc049b5c4862bbfe0966fada5914defa71a92c) Thanks [@coopbri](https://github.com/coopbri)! - GraphQL requests that repeat the same fragments many times are now priced quickly, so they can no longer slow the API down.
+
+- [#161](https://github.com/omnidotdev/backfeed-api/pull/161) [`eaeea6e`](https://github.com/omnidotdev/backfeed-api/commit/eaeea6e78c5b5cd4375bdb7d554dd15f21c3f838) Thanks [@coopbri](https://github.com/coopbri)! - Backfeed now accepts only EdDSA-signed sign-in tokens, matching Omni's identity service, and rate limits use the client address the proxy recorded, so they can't be dodged by rewriting forwarded headers.
+
+- [#151](https://github.com/omnidotdev/backfeed-api/pull/151) [`58567a4`](https://github.com/omnidotdev/backfeed-api/commit/58567a43a68deac0586f29b1264d276b245691d0) Thanks [@coopbri](https://github.com/coopbri)! - Content moderation sends `SAY_LESS_API_KEY` to Say Less in the `x-api-key` header, so moderation keeps working once Say Less requires API keys. A warning is logged on boot when `SAY_LESS_URL` is set without a key
+
+- [#147](https://github.com/omnidotdev/backfeed-api/pull/147) [`5a8d933`](https://github.com/omnidotdev/backfeed-api/commit/5a8d933d9facc9d05235e4833517b8a05370dca0) Thanks [@coopbri](https://github.com/coopbri)! - Updates can no longer move a row to another workspace, project, post or owner. `projectId` is gone from the project link, tag, status config and post update inputs. `statusTemplateId` is gone from the status config update input, and `organizationId` from the status template update input. `postId`, `parentId` and `commentId` are gone from the comment, attachment, vote and reaction update inputs, and `userId` from the attachment update input. A failed authorization sync is now retried instead of dropped, and project create and delete keep their authorization tuples in sync.
+
+- [#160](https://github.com/omnidotdev/backfeed-api/pull/160) [`7bc5ed8`](https://github.com/omnidotdev/backfeed-api/commit/7bc5ed8b2200b22c6379fe235890cdcab4770796) Thanks [@coopbri](https://github.com/coopbri)! - Backfeed now records requests made with sign-in tokens issued for other apps. Nothing is refused yet.
+
+- [#150](https://github.com/omnidotdev/backfeed-api/pull/150) [`8a4d7b1`](https://github.com/omnidotdev/backfeed-api/commit/8a4d7b135b0fa6f2974c269cfa55cc8b72367b64) Thanks [@coopbri](https://github.com/coopbri)! - Signals, the clusters built from them, and each project's inbound email key are now visible only to members of the project's workspace, on public projects too. A signal holds raw feedback, such as an inbound email's body and sender, and the key is the project's inbound address. `projectByInboundEmailKey` is gone, and projects can no longer be filtered or sorted by the key, or filtered or sorted by their signals and clusters. Posting, commenting, voting, reacting, tagging and attaching files on a private project now require membership in its workspace; public projects keep accepting these from anyone signed in. The authorization tuple export at `/authz/tuples` now requires the authorization service key in `x-service-key`.
+
 ## 0.1.1
 
 ### Patch Changes
