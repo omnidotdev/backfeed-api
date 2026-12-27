@@ -9090,12 +9090,6 @@ input UpdateUserInput {
 
 """Represents an update to a `User`. Fields that are set will be updated."""
 input UserPatch {
-  rowId: UUID
-  identityProviderId: UUID
-  username: String
-  email: String
-  createdAt: Datetime
-  updatedAt: Datetime
   name: String
   avatarUrl: String
 }
@@ -10045,17 +10039,17 @@ type Query implements Node {
   """Get a single `ProjectLink`."""
   projectLink(rowId: UUID!): ProjectLink
 
-  """Get a single `Vote`."""
-  vote(rowId: UUID!): Vote
-
-  """Get a single `Vote`."""
-  voteByPostIdAndUserId(postId: UUID!, userId: UUID!): Vote
-
   """Get a single `PostReference`."""
   postReference(rowId: UUID!): PostReference
 
   """Get a single `PostReference`."""
   postReferenceBySourceTypeAndSourceIdAndTargetPostIdAndKeyword(sourceType: String!, sourceId: UUID!, targetPostId: UUID!, keyword: String!): PostReference
+
+  """Get a single `Vote`."""
+  vote(rowId: UUID!): Vote
+
+  """Get a single `Vote`."""
+  voteByPostIdAndUserId(postId: UUID!, userId: UUID!): Vote
 
   """Get a single `SignalCluster`."""
   signalCluster(rowId: UUID!): SignalCluster
@@ -10356,40 +10350,6 @@ type Query implements Node {
     orderBy: [ProjectLinkOrderBy!] = [PRIMARY_KEY_ASC]
   ): ProjectLinkConnection
 
-  """Reads and enables pagination through a set of `Vote`."""
-  votes(
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Only read the last `n` values of the set."""
-    last: Int
-
-    """
-    Skip the first `n` values from our `after` cursor, an alternative to cursor
-    based pagination. May not be used with `last`.
-    """
-    offset: Int
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: VoteCondition
-
-    """
-    A filter to be used in determining which values should be returned by the collection.
-    """
-    filter: VoteFilter
-
-    """The method to use when ordering `Vote`."""
-    orderBy: [VoteOrderBy!] = [PRIMARY_KEY_ASC]
-  ): VoteConnection
-
   """Reads and enables pagination through a set of `PostReference`."""
   postReferences(
     """Only read the first `n` values of the set."""
@@ -10423,6 +10383,40 @@ type Query implements Node {
     """The method to use when ordering `PostReference`."""
     orderBy: [PostReferenceOrderBy!] = [PRIMARY_KEY_ASC]
   ): PostReferenceConnection
+
+  """Reads and enables pagination through a set of `Vote`."""
+  votes(
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: VoteCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: VoteFilter
+
+    """The method to use when ordering `Vote`."""
+    orderBy: [VoteOrderBy!] = [PRIMARY_KEY_ASC]
+  ): VoteConnection
 
   """Reads and enables pagination through a set of `SignalCluster`."""
   signalClusters(

@@ -5,12 +5,13 @@
  * with exponential backoff. Prevents silent loss of ownership tuples.
  */
 
-import { and, lte, sql } from "drizzle-orm";
+import { and, gte, lte, sql } from "drizzle-orm";
 import { dbPool } from "lib/db/db";
 import { wardenSyncQueue } from "lib/db/schema";
 import { authz } from "lib/providers";
 
 import { isAuthzEnabled } from ".";
+import { upgradeLegacyTuples } from "./projectTuples";
 
 import type { AuthzProvider } from "@omnidotdev/providers";
 import type { TupleKey } from "./types";
@@ -76,13 +77,15 @@ export async function processQueueRecord(
   record: typeof wardenSyncQueue.$inferSelect,
   provider: AuthzProvider | undefined = authz,
 ): Promise<void> {
-  const tuples = record.payload as TupleKey[];
+  const operation = record.operation === "delete" ? "delete" : "write";
+  // Records queued before the workspace chain carry the legacy project tuple
+  const tuples = upgradeLegacyTuples(operation, record.payload as TupleKey[]);
 
   if (!provider) return;
 
   try {
     const result =
-      record.operation === "write"
+      operation === "write"
         ? await provider.writeTuples?.(tuples)
         : await provider.deleteTuples?.(tuples);
 
@@ -129,6 +132,22 @@ export async function processQueueRecord(
       })
       .where(sql`${wardenSyncQueue.id} = ${record.id}`);
   }
+}
+
+/**
+ * Put every dead record (one that exhausted its attempts) back on the retry
+ * schedule with a fresh set of attempts, for after the cause of the failures
+ * is fixed. The poller then replays them
+ * @returns How many records were revived
+ */
+export async function retryDeadRecords(): Promise<number> {
+  const revived = await dbPool
+    .update(wardenSyncQueue)
+    .set({ attempts: 0, nextRetryAt: new Date().toISOString() })
+    .where(gte(wardenSyncQueue.attempts, wardenSyncQueue.maxAttempts))
+    .returning({ id: wardenSyncQueue.id });
+
+  return revived.length;
 }
 
 /**

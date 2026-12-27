@@ -11,13 +11,15 @@
 import { randomUUID } from "node:crypto";
 
 import { extractBearerToken } from "@omnidotdev/providers/graphql";
-import { Elysia, t } from "elysia";
+import { Elysia, status, t } from "elysia";
+import { PUBLIC_API_URL, protectRoutes } from "lib/config/env.config";
+import { verifyBackfeedAccessToken } from "lib/graphql/plugins/authentication.plugin";
 import {
-  AUTH_BASE_URL,
-  PUBLIC_API_URL,
-  protectRoutes,
-} from "lib/config/env.config";
-import { moderateImage } from "lib/moderation/image";
+  SESSION_UNAVAILABLE_MESSAGE,
+  isTokenRefused,
+} from "lib/graphql/sessionErrors";
+import describeError from "lib/logging/describeError";
+import { imageRefusal, moderateImage } from "lib/moderation/image";
 import { storage } from "lib/providers";
 
 import { extensionForMimeType, validateUpload } from "./mediaConfig";
@@ -27,25 +29,25 @@ import { generateLqip } from "./transform";
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
 /**
- * Resolve the uploader's subject (IDP id) from a bearer token via the
- * userinfo endpoint. Returns null when the token is missing or invalid.
+ * Resolve the uploader's subject (IDP id) from a bearer token, checked the
+ * same way as a GraphQL request (audience for a JWT, then userinfo). Returns
+ * null when the token is missing or refused.
+ * @throws A 503 answer when the token cannot be checked: a 401 would tell the
+ * app to end a session that may still be valid
  */
 const resolveSubject = async (
   authorization: string | null,
 ): Promise<string | null> => {
   const token = extractBearerToken(authorization);
-  if (!token || !AUTH_BASE_URL) return null;
+  if (!token) return null;
 
   try {
-    const response = await fetch(`${AUTH_BASE_URL}/oauth2/userinfo`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    if (!response.ok) return null;
+    return (await verifyBackfeedAccessToken(token)).sub;
+  } catch (err) {
+    if (isTokenRefused(err)) return null;
 
-    const claims = (await response.json()) as { sub?: string };
-    return claims.sub ?? null;
-  } catch {
-    return null;
+    console.error("[Auth] Token check failed:", describeError(err));
+    throw status(503, { error: SESSION_UNAVAILABLE_MESSAGE });
   }
 };
 
@@ -83,10 +85,10 @@ const attachmentUploadRoutes = new Elysia({ prefix: "/api/attachments" }).post(
     // Screen images through See Less before storing. A hard "block" verdict
     // rejects the upload; lesser verdicts are allowed through. Fails open
     if (validation.kind === "image") {
-      const { verdict } = await moderateImage(buffer, file.type);
-      if (verdict === "block") {
-        set.status = 422;
-        return { error: "Image rejected by content moderation" };
+      const refusal = imageRefusal(await moderateImage(buffer, file.type));
+      if (refusal) {
+        set.status = refusal.status;
+        return { code: refusal.code, error: refusal.error };
       }
     }
 

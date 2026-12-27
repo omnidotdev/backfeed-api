@@ -184,6 +184,7 @@ describe("GraphQL schema surface", () => {
       AttachmentPatch: ["postId", "userId", "storageKey"],
       VotePatch: ["postId", "userId"],
       ReactionPatch: ["postId", "commentId", "userId"],
+      UserPatch: ["rowId", "identityProviderId"],
     };
 
     for (const [name, keys] of Object.entries(fixedKeys)) {
@@ -196,6 +197,19 @@ describe("GraphQL schema surface", () => {
 
       for (const key of keys) expect(fields).not.toContain(key);
     }
+  });
+
+  test("a user update takes only the display name and avatar", () => {
+    // Everything else on a user is set by the server or at sign-in
+    const patch = schema.getType("UserPatch");
+
+    if (!(patch instanceof GraphQLInputObjectType))
+      throw new Error("no UserPatch type");
+
+    expect(Object.keys(patch.getFields()).sort()).toEqual([
+      "avatarUrl",
+      "name",
+    ]);
   });
 
   test("no create can point a post at a duplicate or cluster", () => {

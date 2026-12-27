@@ -9,7 +9,7 @@ import type { GraphQLError } from "graphql";
 import type { Plugin } from "graphql-yoga";
 
 describe("useSafeQueryErrors", () => {
-  test("restates a failed query before later plugins see it", async () => {
+  test("restates an unexpected error before later plugins see it", async () => {
     const seen: GraphQLError[] = [];
 
     // Stands in for `useOpenTelemetry`, which records errors at this point
@@ -30,7 +30,9 @@ describe("useSafeQueryErrors", () => {
               throw new DrizzleQueryError(
                 'insert into "post" ("title") values ($1)',
                 ["Private draft"],
-                new Error("deadlock detected"),
+                Object.assign(new Error("deadlock detected"), {
+                  code: "40P01",
+                }),
               );
             },
           },
@@ -48,7 +50,7 @@ describe("useSafeQueryErrors", () => {
     const body = await response.text();
 
     expect(seen.map((error) => error.message)).toEqual([
-      "failed query: deadlock detected",
+      expect.stringContaining("(cause=40P01)"),
     ]);
     expect(JSON.stringify(seen)).not.toContain("Private draft");
     expect(seen.map((error) => error.stack).join()).not.toContain(

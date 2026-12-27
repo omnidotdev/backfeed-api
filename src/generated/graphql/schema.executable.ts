@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { ConnectionStep, EdgeStep, ExecutableStep, Modifier, ObjectStep, __ValueStep, access, assertStep, bakedInputRuntime, connection, constant, context, createObjectAndApplyChildren, first, get as get2, inspect, isStep, lambda, listen, makeDecodeNodeId, makeGrafastSchema, markSyncAndSafe, object, rootValue, sideEffect } from "grafast";
 import { GraphQLError, Kind } from "graphql";
 import { checkPermission, deleteTuples, isAuthzEnabled, isOrganizationAdmin, writeTuples } from "lib/authz";
+import { projectTuples, projectWorkspaceTuple } from "lib/authz/projectTuples";
 import { signals, statusTemplates } from "lib/db/schema";
 import { isWithinLimit } from "lib/entitlements";
 import { changePostStatus, getPostRef } from "lib/feedback/changeStatus";
@@ -19,9 +20,9 @@ import { deletePostStatusChange, getStatusChangePostId, recordPostStatusChange, 
 import { syncReferences } from "lib/feedback/syncReferences";
 import { FEATURE_KEYS, billingBypassOrgIds } from "lib/graphql/plugins/authorization/constants";
 import { applyProjectVisibility, isCommentVisible, isPostVisible, isProjectVisible, isVisibleTo, memberOrganizationIds, valueForWorkspace } from "lib/graphql/plugins/authorization/projectVisibility";
-import { logSafeError } from "lib/logging/logSafeError";
+import lib_logging_describeError from "lib/logging/describeError";
 import { deleteStorageObjects } from "lib/media/cleanupAttachments";
-import { moderateText } from "lib/moderation";
+import { moderateText, moderationRefusal } from "lib/moderation";
 import { getNotifications, getUnreadNotificationCount, markAllNotificationsRead, markNotificationsRead, notifyOnComment, notifyOnPostCreated, notifyOnReaction, notifyStatusChangeInApp } from "lib/notifications/center";
 import { notifyStatusChange } from "lib/notifications/notify";
 import { getNotificationPreference, setNotificationPreference } from "lib/notifications/preference";
@@ -81,6 +82,49 @@ const executor = new PgExecutor({
     });
   }
 });
+const deletedIdentityIdentifier = sql.identifier("public", "deleted_identity");
+const deletedIdentityCodec = recordCodec({
+  name: "deletedIdentity",
+  identifier: deletedIdentityIdentifier,
+  attributes: {
+    __proto__: null,
+    identity_hash: {
+      codec: TYPES.text,
+      notNull: true,
+      extensions: {
+        __proto__: null,
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    deleted_at: {
+      codec: TYPES.timestamptz,
+      notNull: true,
+      hasDefault: true,
+      extensions: {
+        __proto__: null,
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    }
+  },
+  extensions: {
+    oid: "17542",
+    isTableLike: true,
+    pg: {
+      serviceName: "main",
+      schemaName: "public",
+      name: "deleted_identity"
+    },
+    tags: {
+      __proto__: null,
+      behavior: "-*"
+    }
+  },
+  executor: executor
+});
 const postTagIdentifier = sql.identifier("public", "post_tag");
 const spec_postTag = {
   name: "postTag",
@@ -131,7 +175,7 @@ const spec_postTag = {
     }
   },
   extensions: {
-    oid: "17322",
+    oid: "17324",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -213,7 +257,7 @@ const spec_postStatusChange = {
     }
   },
   extensions: {
-    oid: "17410",
+    oid: "17412",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -302,7 +346,7 @@ const spec_reaction = {
     }
   },
   extensions: {
-    oid: "17372",
+    oid: "17374",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -385,7 +429,7 @@ const spec_tag = {
     }
   },
   extensions: {
-    oid: "17335",
+    oid: "17337",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -396,82 +440,6 @@ const spec_tag = {
   executor: executor
 };
 const tagCodec = recordCodec(spec_tag);
-const notificationPreferenceIdentifier = sql.identifier("public", "notification_preference");
-const notificationPreferenceCodec = recordCodec({
-  name: "notificationPreference",
-  identifier: notificationPreferenceIdentifier,
-  attributes: {
-    __proto__: null,
-    id: {
-      codec: TYPES.uuid,
-      notNull: true,
-      hasDefault: true,
-      extensions: {
-        __proto__: null,
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    },
-    user_id: {
-      codec: TYPES.uuid,
-      notNull: true,
-      extensions: {
-        __proto__: null,
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    },
-    post_updates: {
-      codec: TYPES.boolean,
-      notNull: true,
-      hasDefault: true,
-      extensions: {
-        __proto__: null,
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    },
-    created_at: {
-      codec: TYPES.timestamptz,
-      notNull: true,
-      hasDefault: true,
-      extensions: {
-        __proto__: null,
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    },
-    updated_at: {
-      codec: TYPES.timestamptz,
-      notNull: true,
-      hasDefault: true,
-      extensions: {
-        __proto__: null,
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    }
-  },
-  extensions: {
-    oid: "17438",
-    isTableLike: true,
-    pg: {
-      serviceName: "main",
-      schemaName: "public",
-      name: "notification_preference"
-    },
-    tags: {
-      __proto__: null,
-      behavior: "-*"
-    }
-  },
-  executor: executor
-});
 const commentIdentifier = sql.identifier("public", "comment");
 const spec_comment = {
   name: "comment",
@@ -557,7 +525,7 @@ const spec_comment = {
     }
   },
   extensions: {
-    oid: "16831",
+    oid: "16833",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -568,10 +536,10 @@ const spec_comment = {
   executor: executor
 };
 const commentCodec = recordCodec(spec_comment);
-const userIdentifier = sql.identifier("public", "user");
-const spec_user = {
-  name: "user",
-  identifier: userIdentifier,
+const notificationPreferenceIdentifier = sql.identifier("public", "notification_preference");
+const notificationPreferenceCodec = recordCodec({
+  name: "notificationPreference",
+  identifier: notificationPreferenceIdentifier,
   attributes: {
     __proto__: null,
     id: {
@@ -585,7 +553,7 @@ const spec_user = {
         canUpdate: true
       }
     },
-    identity_provider_id: {
+    user_id: {
       codec: TYPES.uuid,
       notNull: true,
       extensions: {
@@ -595,22 +563,12 @@ const spec_user = {
         canUpdate: true
       }
     },
-    username: {
-      codec: TYPES.text,
+    post_updates: {
+      codec: TYPES.boolean,
+      notNull: true,
+      hasDefault: true,
       extensions: {
         __proto__: null,
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    },
-    email: {
-      codec: TYPES.text,
-      notNull: true,
-      extensions: {
-        tags: {
-          behavior: "-filterBy -orderBy"
-        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -637,6 +595,102 @@ const spec_user = {
         canInsert: true,
         canUpdate: true
       }
+    }
+  },
+  extensions: {
+    oid: "17440",
+    isTableLike: true,
+    pg: {
+      serviceName: "main",
+      schemaName: "public",
+      name: "notification_preference"
+    },
+    tags: {
+      __proto__: null,
+      behavior: "-*"
+    }
+  },
+  executor: executor
+});
+const userIdentifier = sql.identifier("public", "user");
+const spec_user = {
+  name: "user",
+  identifier: userIdentifier,
+  attributes: {
+    __proto__: null,
+    id: {
+      codec: TYPES.uuid,
+      notNull: true,
+      hasDefault: true,
+      extensions: {
+        tags: {
+          behavior: "-attribute:update"
+        },
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    identity_provider_id: {
+      codec: TYPES.uuid,
+      notNull: true,
+      extensions: {
+        tags: {
+          behavior: "-attribute:update"
+        },
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    username: {
+      codec: TYPES.text,
+      extensions: {
+        tags: {
+          behavior: "-attribute:update"
+        },
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    email: {
+      codec: TYPES.text,
+      notNull: true,
+      extensions: {
+        tags: {
+          behavior: "-filterBy -orderBy -attribute:update"
+        },
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    created_at: {
+      codec: TYPES.timestamptz,
+      notNull: true,
+      hasDefault: true,
+      extensions: {
+        tags: {
+          behavior: "-attribute:update"
+        },
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    updated_at: {
+      codec: TYPES.timestamptz,
+      notNull: true,
+      hasDefault: true,
+      extensions: {
+        tags: {
+          behavior: "-attribute:update"
+        },
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
     },
     name: {
       codec: TYPES.text,
@@ -659,7 +713,7 @@ const spec_user = {
     }
   },
   extensions: {
-    oid: "16963",
+    oid: "16965",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -771,7 +825,7 @@ const spec_projectStatusConfig = {
     }
   },
   extensions: {
-    oid: "16927",
+    oid: "16929",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -865,7 +919,7 @@ const spec_projectLink = {
     }
   },
   extensions: {
-    oid: "17144",
+    oid: "17146",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -980,7 +1034,7 @@ const notificationCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17504",
+    oid: "17506",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -994,117 +1048,6 @@ const notificationCodec = recordCodec({
   },
   executor: executor
 });
-const voteIdentifier = sql.identifier("public", "vote");
-const voteTypeCodec = enumCodec({
-  name: "voteType",
-  identifier: sql.identifier("public", "vote_type"),
-  values: ["up", "down"],
-  description: undefined,
-  extensions: {
-    oid: "16814",
-    pg: {
-      serviceName: "main",
-      schemaName: "public",
-      name: "vote_type"
-    }
-  }
-});
-const spec_vote = {
-  name: "vote",
-  identifier: voteIdentifier,
-  attributes: {
-    __proto__: null,
-    id: {
-      codec: TYPES.uuid,
-      notNull: true,
-      hasDefault: true,
-      extensions: {
-        __proto__: null,
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    },
-    post_id: {
-      codec: TYPES.uuid,
-      notNull: true,
-      extensions: {
-        tags: {
-          behavior: "-attribute:update"
-        },
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    },
-    user_id: {
-      codec: TYPES.uuid,
-      notNull: true,
-      extensions: {
-        tags: {
-          behavior: "-attribute:update"
-        },
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    },
-    vote_type: {
-      codec: voteTypeCodec,
-      notNull: true,
-      extensions: {
-        __proto__: null,
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    },
-    created_at: {
-      codec: TYPES.timestamptz,
-      notNull: true,
-      hasDefault: true,
-      extensions: {
-        __proto__: null,
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    },
-    updated_at: {
-      codec: TYPES.timestamptz,
-      notNull: true,
-      hasDefault: true,
-      extensions: {
-        __proto__: null,
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    },
-    weight: {
-      codec: TYPES.int,
-      notNull: true,
-      hasDefault: true,
-      extensions: {
-        __proto__: null,
-        canSelect: true,
-        canInsert: true,
-        canUpdate: true
-      }
-    }
-  },
-  extensions: {
-    oid: "16984",
-    isTableLike: true,
-    pg: {
-      serviceName: "main",
-      schemaName: "public",
-      name: "vote"
-    }
-  },
-  executor: executor
-};
-const voteCodec = recordCodec(spec_vote);
 const postReferenceIdentifier = sql.identifier("public", "post_reference");
 const spec_postReference = {
   name: "postReference",
@@ -1214,7 +1157,7 @@ const spec_postReference = {
     }
   },
   extensions: {
-    oid: "17475",
+    oid: "17477",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1321,7 +1264,7 @@ const wardenSyncQueueCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17178",
+    oid: "17180",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1335,6 +1278,117 @@ const wardenSyncQueueCodec = recordCodec({
   },
   executor: executor
 });
+const voteIdentifier = sql.identifier("public", "vote");
+const voteTypeCodec = enumCodec({
+  name: "voteType",
+  identifier: sql.identifier("public", "vote_type"),
+  values: ["up", "down"],
+  description: undefined,
+  extensions: {
+    oid: "16816",
+    pg: {
+      serviceName: "main",
+      schemaName: "public",
+      name: "vote_type"
+    }
+  }
+});
+const spec_vote = {
+  name: "vote",
+  identifier: voteIdentifier,
+  attributes: {
+    __proto__: null,
+    id: {
+      codec: TYPES.uuid,
+      notNull: true,
+      hasDefault: true,
+      extensions: {
+        __proto__: null,
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    post_id: {
+      codec: TYPES.uuid,
+      notNull: true,
+      extensions: {
+        tags: {
+          behavior: "-attribute:update"
+        },
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    user_id: {
+      codec: TYPES.uuid,
+      notNull: true,
+      extensions: {
+        tags: {
+          behavior: "-attribute:update"
+        },
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    vote_type: {
+      codec: voteTypeCodec,
+      notNull: true,
+      extensions: {
+        __proto__: null,
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    created_at: {
+      codec: TYPES.timestamptz,
+      notNull: true,
+      hasDefault: true,
+      extensions: {
+        __proto__: null,
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    updated_at: {
+      codec: TYPES.timestamptz,
+      notNull: true,
+      hasDefault: true,
+      extensions: {
+        __proto__: null,
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    },
+    weight: {
+      codec: TYPES.int,
+      notNull: true,
+      hasDefault: true,
+      extensions: {
+        __proto__: null,
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
+    }
+  },
+  extensions: {
+    oid: "16986",
+    isTableLike: true,
+    pg: {
+      serviceName: "main",
+      schemaName: "public",
+      name: "vote"
+    }
+  },
+  executor: executor
+};
+const voteCodec = recordCodec(spec_vote);
 const signalClusterIdentifier = sql.identifier("public", "signal_cluster");
 const spec_signalCluster_attributes_centroid_codec_vector = {
   name: "vector",
@@ -1436,7 +1490,7 @@ const spec_signalCluster = {
     }
   },
   extensions: {
-    oid: "17269",
+    oid: "17271",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1583,7 +1637,7 @@ const spec_attachment = {
     }
   },
   extensions: {
-    oid: "17239",
+    oid: "17241",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1722,7 +1776,7 @@ const spec_statusTemplate = {
     }
   },
   extensions: {
-    oid: "16944",
+    oid: "16946",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1896,7 +1950,7 @@ const spec_signal = {
     }
   },
   extensions: {
-    oid: "17198",
+    oid: "17200",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2093,7 +2147,7 @@ const spec_post = {
     }
   },
   extensions: {
-    oid: "16877",
+    oid: "16879",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2259,7 +2313,7 @@ const spec_project = {
     }
   },
   extensions: {
-    oid: "16894",
+    oid: "16896",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2411,31 +2465,6 @@ const tag_resourceOptionsConfig = {
     return applyProjectVisibility($select, "tag");
   }
 };
-const notification_preference_resourceOptionsConfig = {
-  executor: executor,
-  name: "notification_preference",
-  identifier: "main.public.notification_preference",
-  from: notificationPreferenceIdentifier,
-  codec: notificationPreferenceCodec,
-  extensions: {
-    pg: {
-      serviceName: "main",
-      schemaName: "public",
-      name: "notification_preference"
-    },
-    tags: {
-      behavior: "-*"
-    },
-    canSelect: true,
-    canInsert: true,
-    canUpdate: true,
-    canDelete: true
-  },
-  uniques: [{
-    attributes: ["id"],
-    isPrimary: true
-  }]
-};
 const commentUniques = [{
   attributes: ["id"],
   isPrimary: true
@@ -2461,6 +2490,31 @@ const comment_resourceOptionsConfig = {
   selectAuth($select) {
     return applyProjectVisibility($select, "comment");
   }
+};
+const notification_preference_resourceOptionsConfig = {
+  executor: executor,
+  name: "notification_preference",
+  identifier: "main.public.notification_preference",
+  from: notificationPreferenceIdentifier,
+  codec: notificationPreferenceCodec,
+  extensions: {
+    pg: {
+      serviceName: "main",
+      schemaName: "public",
+      name: "notification_preference"
+    },
+    tags: {
+      behavior: "-*"
+    },
+    canSelect: true,
+    canInsert: true,
+    canUpdate: true,
+    canDelete: true
+  },
+  uniques: [{
+    attributes: ["id"],
+    isPrimary: true
+  }]
 };
 const userUniques = [{
   attributes: ["id"],
@@ -2594,40 +2648,6 @@ const notification_resourceOptionsConfig = {
     isPrimary: true
   }]
 };
-const voteUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}, {
-  attributes: ["post_id", "user_id"],
-  extensions: {
-    tags: {
-      __proto__: null,
-      behavior: ["-update", "-delete"]
-    }
-  }
-}];
-const vote_resourceOptionsConfig = {
-  executor: executor,
-  name: "vote",
-  identifier: "main.public.vote",
-  from: voteIdentifier,
-  codec: voteCodec,
-  extensions: {
-    pg: {
-      serviceName: "main",
-      schemaName: "public",
-      name: "vote"
-    },
-    canSelect: true,
-    canInsert: true,
-    canUpdate: true,
-    canDelete: true
-  },
-  uniques: voteUniques,
-  selectAuth($select) {
-    return applyProjectVisibility($select, "vote");
-  }
-};
 const post_referenceUniques = [{
   attributes: ["id"],
   isPrimary: true
@@ -2663,6 +2683,40 @@ const post_reference_resourceOptionsConfig = {
   uniques: post_referenceUniques,
   selectAuth($select) {
     return applyProjectVisibility($select, "post_reference");
+  }
+};
+const voteUniques = [{
+  attributes: ["id"],
+  isPrimary: true
+}, {
+  attributes: ["post_id", "user_id"],
+  extensions: {
+    tags: {
+      __proto__: null,
+      behavior: ["-update", "-delete"]
+    }
+  }
+}];
+const vote_resourceOptionsConfig = {
+  executor: executor,
+  name: "vote",
+  identifier: "main.public.vote",
+  from: voteIdentifier,
+  codec: voteCodec,
+  extensions: {
+    pg: {
+      serviceName: "main",
+      schemaName: "public",
+      name: "vote"
+    },
+    canSelect: true,
+    canInsert: true,
+    canUpdate: true,
+    canDelete: true
+  },
+  uniques: voteUniques,
+  selectAuth($select) {
+    return applyProjectVisibility($select, "vote");
   }
 };
 const signal_clusterUniques = [{
@@ -2863,26 +2917,27 @@ const registryConfig = {
   },
   pgCodecs: {
     __proto__: null,
+    deletedIdentity: deletedIdentityCodec,
+    text: TYPES.text,
+    timestamptz: TYPES.timestamptz,
     postTag: postTagCodec,
     uuid: TYPES.uuid,
-    timestamptz: TYPES.timestamptz,
     postStatusChange: postStatusChangeCodec,
-    text: TYPES.text,
     reaction: reactionCodec,
     tag: tagCodec,
+    comment: commentCodec,
     notificationPreference: notificationPreferenceCodec,
     bool: TYPES.boolean,
-    comment: commentCodec,
     user: userCodec,
     projectStatusConfig: projectStatusConfigCodec,
     int4: TYPES.int,
     projectLink: projectLinkCodec,
     notification: notificationCodec,
-    vote: voteCodec,
-    voteType: voteTypeCodec,
     postReference: postReferenceCodec,
     wardenSyncQueue: wardenSyncQueueCodec,
     jsonb: TYPES.jsonb,
+    vote: voteCodec,
+    voteType: voteTypeCodec,
     signalCluster: signalClusterCodec,
     vector: spec_signalCluster_attributes_centroid_codec_vector,
     attachment: attachmentCodec,
@@ -2894,17 +2949,41 @@ const registryConfig = {
   },
   pgResources: {
     __proto__: null,
+    deleted_identity: {
+      executor: executor,
+      name: "deleted_identity",
+      identifier: "main.public.deleted_identity",
+      from: deletedIdentityIdentifier,
+      codec: deletedIdentityCodec,
+      extensions: {
+        pg: {
+          serviceName: "main",
+          schemaName: "public",
+          name: "deleted_identity"
+        },
+        tags: {
+          behavior: "-*"
+        },
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true,
+        canDelete: true
+      },
+      uniques: [{
+        attributes: ["identity_hash"],
+        isPrimary: true
+      }]
+    },
     post_tag: post_tag_resourceOptionsConfig,
     post_status_change: post_status_change_resourceOptionsConfig,
     reaction: reaction_resourceOptionsConfig,
     tag: tag_resourceOptionsConfig,
-    notification_preference: notification_preference_resourceOptionsConfig,
     comment: comment_resourceOptionsConfig,
+    notification_preference: notification_preference_resourceOptionsConfig,
     user: user_resourceOptionsConfig,
     project_status_config: project_status_config_resourceOptionsConfig,
     project_link: project_link_resourceOptionsConfig,
     notification: notification_resourceOptionsConfig,
-    vote: vote_resourceOptionsConfig,
     post_reference: post_reference_resourceOptionsConfig,
     warden_sync_queue: {
       executor: executor,
@@ -2931,6 +3010,7 @@ const registryConfig = {
         isPrimary: true
       }]
     },
+    vote: vote_resourceOptionsConfig,
     signal_cluster: signal_cluster_resourceOptionsConfig,
     attachment: attachment_resourceOptionsConfig,
     status_template: status_template_resourceOptionsConfig,
@@ -4983,15 +5063,6 @@ function CommentInput_messageApply(obj, val, info) {
   obj.set("message", bakedInputRuntime(info.schema, info.field.type, val));
 }
 const CreateUserPayload_userEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(otherSource_userPgResource, userUniques[0].attributes, $mutation, fieldArgs);
-function UserInput_identityProviderIdApply(obj, val, info) {
-  obj.set("identity_provider_id", bakedInputRuntime(info.schema, info.field.type, val));
-}
-function UserInput_usernameApply(obj, val, info) {
-  obj.set("username", bakedInputRuntime(info.schema, info.field.type, val));
-}
-function UserInput_emailApply(obj, val, info) {
-  obj.set("email", bakedInputRuntime(info.schema, info.field.type, val));
-}
 function UserInput_avatarUrlApply(obj, val, info) {
   obj.set("avatar_url", bakedInputRuntime(info.schema, info.field.type, val));
 }
@@ -5300,10 +5371,8 @@ const planWrapper5 = (plan, _, fieldArgs) => {
     if (!observer) throw Error("Unauthorized");
     {
       if (input.userId !== observer.id) throw Error("Unauthorized");
-      const {
-        flagged
-      } = await moderateText(input.message ?? "");
-      if (flagged) throw Error("Comment flagged by content moderation");
+      const refusal = moderationRefusal(await moderateText(input.message ?? ""));
+      if (refusal) throw refusal;
       const postId = input.postId,
         post = await db.query.posts.findFirst({
           where(table, {
@@ -6004,11 +6073,7 @@ const planWrapper20 = (plan, _, fieldArgs) => {
     const {
       organizationId
     } = input;
-    await writeTuples([{
-      user: `organization:${organizationId}`,
-      relation: "organization",
-      object: `project:${projectId}`
-    }]);
+    await writeTuples(projectTuples(projectId, organizationId));
   });
   return $result;
 };
@@ -6426,7 +6491,7 @@ const planWrapper27 = (plan, _, fieldArgs) => {
         description
       }));
     } catch (error) {
-      console.error("[Signal Provenance] Failed to record provenance signal:", logSafeError(error));
+      console.error("[Signal Provenance] Failed to record provenance signal:", lib_logging_describeError(error));
     }
   });
   return $result;
@@ -8220,11 +8285,7 @@ const planWrapper71 = (plan, _, fieldArgs) => {
     $result = plan();
   sideEffect([$result, $projectId, $organizationId], async ([result, projectId, organizationId]) => {
     if (!result || !organizationId) return;
-    await deleteTuples([{
-      user: `organization:${organizationId}`,
-      relation: "organization",
-      object: `project:${projectId}`
-    }]);
+    await deleteTuples([projectWorkspaceTuple(projectId, organizationId)]);
   });
   return $result;
 };
@@ -17566,12 +17627,6 @@ input UpdateUserInput {
 
 """Represents an update to a \`User\`. Fields that are set will be updated."""
 input UserPatch {
-  rowId: UUID
-  identityProviderId: UUID
-  username: String
-  email: String
-  createdAt: Datetime
-  updatedAt: Datetime
   name: String
   avatarUrl: String
 }
@@ -18521,17 +18576,17 @@ type Query implements Node {
   """Get a single \`ProjectLink\`."""
   projectLink(rowId: UUID!): ProjectLink
 
-  """Get a single \`Vote\`."""
-  vote(rowId: UUID!): Vote
-
-  """Get a single \`Vote\`."""
-  voteByPostIdAndUserId(postId: UUID!, userId: UUID!): Vote
-
   """Get a single \`PostReference\`."""
   postReference(rowId: UUID!): PostReference
 
   """Get a single \`PostReference\`."""
   postReferenceBySourceTypeAndSourceIdAndTargetPostIdAndKeyword(sourceType: String!, sourceId: UUID!, targetPostId: UUID!, keyword: String!): PostReference
+
+  """Get a single \`Vote\`."""
+  vote(rowId: UUID!): Vote
+
+  """Get a single \`Vote\`."""
+  voteByPostIdAndUserId(postId: UUID!, userId: UUID!): Vote
 
   """Get a single \`SignalCluster\`."""
   signalCluster(rowId: UUID!): SignalCluster
@@ -18832,40 +18887,6 @@ type Query implements Node {
     orderBy: [ProjectLinkOrderBy!] = [PRIMARY_KEY_ASC]
   ): ProjectLinkConnection
 
-  """Reads and enables pagination through a set of \`Vote\`."""
-  votes(
-    """Only read the first \`n\` values of the set."""
-    first: Int
-
-    """Only read the last \`n\` values of the set."""
-    last: Int
-
-    """
-    Skip the first \`n\` values from our \`after\` cursor, an alternative to cursor
-    based pagination. May not be used with \`last\`.
-    """
-    offset: Int
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: VoteCondition
-
-    """
-    A filter to be used in determining which values should be returned by the collection.
-    """
-    filter: VoteFilter
-
-    """The method to use when ordering \`Vote\`."""
-    orderBy: [VoteOrderBy!] = [PRIMARY_KEY_ASC]
-  ): VoteConnection
-
   """Reads and enables pagination through a set of \`PostReference\`."""
   postReferences(
     """Only read the first \`n\` values of the set."""
@@ -18899,6 +18920,40 @@ type Query implements Node {
     """The method to use when ordering \`PostReference\`."""
     orderBy: [PostReferenceOrderBy!] = [PRIMARY_KEY_ASC]
   ): PostReferenceConnection
+
+  """Reads and enables pagination through a set of \`Vote\`."""
+  votes(
+    """Only read the first \`n\` values of the set."""
+    first: Int
+
+    """Only read the last \`n\` values of the set."""
+    last: Int
+
+    """
+    Skip the first \`n\` values from our \`after\` cursor, an alternative to cursor
+    based pagination. May not be used with \`last\`.
+    """
+    offset: Int
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: VoteCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: VoteFilter
+
+    """The method to use when ordering \`Vote\`."""
+    orderBy: [VoteOrderBy!] = [PRIMARY_KEY_ASC]
+  ): VoteConnection
 
   """Reads and enables pagination through a set of \`SignalCluster\`."""
   signalClusters(
@@ -19553,11 +19608,12 @@ export const objects = {
       myNotifications(_$root, fieldArgs) {
         const $limit = fieldArgs.getRaw("limit"),
           $observer = context().get("observer"),
+          $organizations = context().get("organizations"),
           $db = context().get("db");
-        return lambda([$limit, $observer, $db], async values => {
-          const [limit, observer, db] = values;
+        return lambda([$limit, $observer, $organizations, $db], async values => {
+          const [limit, observer, organizations, db] = values;
           if (!observer) throw new GraphQLError("Unauthorized");
-          return getNotifications(db, observer.id, limit ?? void 0);
+          return getNotifications(db, observer.id, memberOrganizationIds(observer, organizations), limit ?? void 0);
         }, !1);
       },
       node(_$root, fieldArgs) {
@@ -19945,11 +20001,12 @@ export const objects = {
       },
       unreadNotificationCount() {
         const $observer = context().get("observer"),
+          $organizations = context().get("organizations"),
           $db = context().get("db");
-        return lambda([$observer, $db], async values => {
-          const [observer, db] = values;
+        return lambda([$observer, $organizations, $db], async values => {
+          const [observer, organizations, db] = values;
           if (!observer) throw new GraphQLError("Unauthorized");
-          return getUnreadNotificationCount(db, observer.id);
+          return getUnreadNotificationCount(db, observer.id, memberOrganizationIds(observer, organizations));
         }, !1);
       },
       user(_$root, {
@@ -27972,25 +28029,25 @@ export const inputObjects = {
     plans: {
       avatarUrl: UserInput_avatarUrlApply,
       createdAt: PostTagInput_createdAtApply,
-      email: UserInput_emailApply,
-      identityProviderId: UserInput_identityProviderIdApply,
+      email(obj, val, info) {
+        obj.set("email", bakedInputRuntime(info.schema, info.field.type, val));
+      },
+      identityProviderId(obj, val, info) {
+        obj.set("identity_provider_id", bakedInputRuntime(info.schema, info.field.type, val));
+      },
       name: TagInput_nameApply,
       rowId: PostTagInput_rowIdApply,
       updatedAt: TagInput_updatedAtApply,
-      username: UserInput_usernameApply
+      username(obj, val, info) {
+        obj.set("username", bakedInputRuntime(info.schema, info.field.type, val));
+      }
     }
   },
   UserPatch: {
     baked: createObjectAndApplyChildren,
     plans: {
       avatarUrl: UserInput_avatarUrlApply,
-      createdAt: PostTagInput_createdAtApply,
-      email: UserInput_emailApply,
-      identityProviderId: UserInput_identityProviderIdApply,
-      name: TagInput_nameApply,
-      rowId: PostTagInput_rowIdApply,
-      updatedAt: TagInput_updatedAtApply,
-      username: UserInput_usernameApply
+      name: TagInput_nameApply
     }
   },
   UUIDFilter: {

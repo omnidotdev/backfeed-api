@@ -8,7 +8,12 @@ const knipConfig: KnipConfig = {
   // Test files are entry points (the suite is run via `bun test`, which knip
   // does not auto-detect), so their imports count as used
   // the test setup is preloaded via bunfig.toml
-  entry: ["src/**/*.test.ts", "src/lib/test/setup.ts"],
+  entry: [
+    "src/**/*.test.ts",
+    "src/lib/test/setup.ts",
+    // preloaded by path into the server under test
+    "src/lib/test/util/failingField.ts",
+  ],
   ignore: [
     // ODK code generation config
     "odk.config.ts",

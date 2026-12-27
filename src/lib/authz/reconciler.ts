@@ -1,15 +1,16 @@
 /**
  * Project reconciler - self-healing safety net for authz drift.
  *
- * Backfeed's `project` table is the source of truth for the org->project
- * tuples in Warden (the PDP). Every project change syncs a tuple to Warden,
+ * Backfeed's `project` table is the source of truth for the project tuples in
+ * Warden (the PDP): organization->workspace and workspace->project, see
+ * `projectTuples`. Every project change syncs a tuple to Warden,
  * but a sync can be missed (transient failure, a code path that skips the
  * hook, a row created before sync existed). Because product APIs rely
  * entirely on Warden tuples for access decisions, a missed tuple silently
  * locks a project out with no error anywhere.
  *
- * This reconciler periodically diffs the `project` table against the
- * org->project tuples in Warden and writes any that are missing. It is
+ * This reconciler periodically diffs the `project` table against the project
+ * tuples in Warden and writes any that are missing. It is
  * add-only: it never deletes tuples (live delete paths own removals), so it
  * can only ever restore access, never revoke it. That makes it safe to run
  * unattended.
@@ -24,6 +25,9 @@ import { dbPool } from "lib/db/db";
 import { projects } from "lib/db/schema";
 
 import { isAuthzEnabled, writeTuples } from ".";
+import { projectTuples, uniqueTuples } from "./projectTuples";
+
+import type { TupleKey } from "./types";
 
 /** How often to reconcile project tuples */
 const RECONCILE_INTERVAL_MS = 15 * 60 * 1000;
@@ -40,11 +44,7 @@ const PDP_PAGE_SIZE = 100;
 /** Max tuples per write transaction (OpenFGA caps this at 100) */
 const BATCH_SIZE = 100;
 
-interface Tuple {
-  user: string;
-  relation: string;
-  object: string;
-}
+type Tuple = TupleKey;
 
 let reconcileTimer: ReturnType<typeof setInterval> | null = null;
 /** Guard against overlapping runs if one reconcile outlasts the interval */
@@ -53,17 +53,30 @@ let running = false;
 const tupleKey = (t: Tuple) => `${t.user}|${t.relation}|${t.object}`;
 
 /**
- * Build the org->project tuples a set of projects expects, one tuple per
- * project. Pure and testable.
+ * Build the tuples a set of projects expects: each project's workspace link,
+ * and one organization link per workspace. Pure and testable.
  */
 export function expectedTuplesFromProjects(
   projectRows: { id: string; organizationId: string }[],
 ): Tuple[] {
-  return projectRows.map((project) => ({
-    user: `organization:${project.organizationId}`,
-    relation: "organization",
-    object: `project:${project.id}`,
-  }));
+  return uniqueTuples(
+    projectRows.flatMap((project) =>
+      projectTuples(project.id, project.organizationId),
+    ),
+  );
+}
+
+/**
+ * The PDP tuples that back Backfeed's projects. Runa writes the same shape for
+ * its own projects and workspaces, so a tuple counts only when Backfeed
+ * expects it. Pure and testable.
+ */
+export function actualProjectTuples(
+  expected: Tuple[],
+  pdpTuples: Tuple[],
+): Tuple[] {
+  const expectedKeys = new Set(expected.map(tupleKey));
+  return pdpTuples.filter((t) => expectedKeys.has(tupleKey(t)));
 }
 
 /**
@@ -90,7 +103,7 @@ async function buildExpectedTuples(): Promise<Tuple[]> {
 }
 
 /**
- * Fetch all Backfeed-managed org->project tuples currently in the PDP.
+ * Fetch every project and workspace link tuple currently in the PDP.
  */
 async function fetchActualTuples(): Promise<Tuple[]> {
   const tuples: Tuple[] = [];
@@ -119,11 +132,14 @@ async function fetchActualTuples(): Promise<Tuple[]> {
       continuationToken?: string;
     };
 
-    // Keep only Backfeed-managed tuples: org->project
+    // Keep only the shapes Backfeed writes: workspace->project and
+    // organization->workspace
     for (const tuple of data.tuples) {
       if (
-        tuple.object.startsWith("project:") &&
-        tuple.relation === "organization"
+        (tuple.object.startsWith("project:") &&
+          tuple.relation === "workspace") ||
+        (tuple.object.startsWith("workspace:") &&
+          tuple.relation === "organization")
       ) {
         tuples.push(tuple);
       }
@@ -146,7 +162,7 @@ export async function reconcileProjectTuples(): Promise<{
   repaired: number;
 }> {
   const expected = await buildExpectedTuples();
-  const actual = await fetchActualTuples();
+  const actual = actualProjectTuples(expected, await fetchActualTuples());
 
   const missing = missingTuples(expected, actual);
 

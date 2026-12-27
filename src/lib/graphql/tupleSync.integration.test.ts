@@ -21,8 +21,8 @@ const WARDEN = "https://warden.test";
 type Tuple = { user: string; relation: string; object: string };
 
 /**
- * Creating a project writes its organization tuple to Warden, and deleting it
- * removes the tuple.
+ * Creating a project writes its workspace tuples to Warden, and deleting it
+ * removes the project's link.
  *
  * The authorization provider is built once at module load from
  * `AUTHZ_API_URL`, so when the suite runs without it this file re-runs itself
@@ -81,9 +81,16 @@ describe.skipIf(!DATABASE_URL)("project tuple sync (db integration)", () => {
     };
   };
 
-  const projectTuple = (projectId: string): Tuple => ({
+  // Warden links a project to its workspace, and the workspace (whose id is
+  // the organization id) to the organization
+  const workspaceTuple: Tuple = {
     user: `organization:${organizationId}`,
     relation: "organization",
+    object: `workspace:${organizationId}`,
+  };
+  const projectTuple = (projectId: string): Tuple => ({
+    user: `workspace:${organizationId}`,
+    relation: "workspace",
     object: `project:${projectId}`,
   });
 
@@ -148,6 +155,7 @@ describe.skipIf(!DATABASE_URL)("project tuple sync (db integration)", () => {
 
     expect(result.errors).toBeUndefined();
     const projectId = result.data?.createProject?.project?.rowId as string;
+    expect(written).toContainEqual(workspaceTuple);
     expect(written).toContainEqual(projectTuple(projectId));
   });
 
@@ -168,5 +176,7 @@ describe.skipIf(!DATABASE_URL)("project tuple sync (db integration)", () => {
 
     expect(result.errors).toBeUndefined();
     expect(deleted).toContainEqual(projectTuple(project.id));
+    // The workspace link is shared by the workspace's other projects
+    expect(deleted).not.toContainEqual(workspaceTuple);
   });
 });

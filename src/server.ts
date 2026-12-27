@@ -9,7 +9,7 @@ import { useDisableIntrospection } from "@graphql-yoga/plugin-disable-introspect
 import { trace } from "@opentelemetry/api";
 import { Elysia } from "elysia";
 import { schema } from "generated/graphql/schema.executable";
-import { useGrafast, useMoreDetailedErrors } from "grafast/envelop";
+import { useGrafast } from "grafast/envelop";
 import { createAccountExportRoutes } from "lib/accountExport/accountExport.route";
 import { startWardenSyncPoller, stopWardenSyncPoller } from "lib/authz";
 import {
@@ -29,6 +29,7 @@ import {
 } from "lib/config/env.config";
 import { dbPool } from "lib/db/db";
 import entitlementsWebhook from "lib/entitlements/webhooks";
+import errorHandler from "lib/errors/errorHandler";
 import emailWebhook from "lib/feedback/email.webhook";
 import createGraphqlContext from "lib/graphql/createGraphqlContext";
 import {
@@ -38,7 +39,7 @@ import {
   useSafeQueryErrors,
 } from "lib/graphql/plugins";
 import idpWebhook from "lib/idp/webhooks";
-import { safeYogaLogger } from "lib/logging/logSafeError";
+import safeYogaLogger from "lib/logging/safeYogaLogger";
 import attachmentServeRoutes from "lib/media/serve.route";
 import attachmentUploadRoutes from "lib/media/upload.route";
 import { createRateLimit } from "lib/middleware/rateLimit";
@@ -114,6 +115,8 @@ async function startServer(): Promise<void> {
       },
     }),
   })
+    // Generic answer to unexpected errors, ahead of the rate limiter and routes
+    .use(errorHandler)
     .onAfterHandle(({ set }) => {
       set.headers["X-Content-Type-Options"] = "nosniff";
       set.headers["X-Frame-Options"] = "DENY";
@@ -148,20 +151,20 @@ async function startServer(): Promise<void> {
         context: createGraphqlContext,
         // only enable web UIs in development
         graphiql: isDevEnv,
-        // Yoga logs the original of every error it masks, and a failed
-        // query's carries its parameters (a post, a user's email and name)
+        // without the messages of the errors it masks
         logging: safeYogaLogger,
         plugins: [
           ...armorPlugin,
           authenticationPlugin,
           // organizations plugin must run after authentication to access observer
           organizationsPlugin,
-          // Before the errors are detailed and traced: a failed query's
-          // message carries the query's parameters (a post, a user's email)
-          useSafeQueryErrors(),
-          useMoreDetailedErrors(),
+          // Grafast's `useMoreDetailedErrors` stays out: it turns every error
+          // into a plain object before Yoga masks it, so even errors meant for
+          // the user (such as CONTENT_REFUSED) were masked
           // disable GraphQL schema introspection in production to mitigate reverse engineering
           isProdEnv && useDisableIntrospection(),
+          // before the trace records errors
+          isProdEnv && useSafeQueryErrors(),
           isProdEnv &&
             // Record operation names and timing only: variables, results, the
             // document, and resolver args carry secrets and personal data. The global

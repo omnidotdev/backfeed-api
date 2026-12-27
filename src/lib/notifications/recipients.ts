@@ -4,13 +4,19 @@
  * The people to notify when a post's status changes are those with a stake in
  * it: the reporters behind its signals and everyone who upvoted it. Recipients
  * who turned off post-update emails (notification_preference.postUpdates =
- * false) and the actor who made the change are excluded.
+ * false), the actor who made the change, and anyone who can no longer read the
+ * post (they left the workspace that owns a private project) are excluded.
  */
 
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { notificationPreferences, signals, users, votes } from "lib/db/schema";
+import {
+  getPostProjectAudience,
+  keepPostAudience,
+} from "lib/notifications/audience";
 
 import type { dbPool } from "lib/db/db";
+import type { MembershipCheck } from "lib/notifications/audience";
 
 type Db = typeof dbPool;
 
@@ -24,12 +30,14 @@ interface Recipient {
 
 /**
  * Resolve the distinct, opted-in recipients for a post's status change: its
- * upvoters and signal reporters, minus the actor and anyone who opted out.
+ * upvoters and signal reporters, minus the actor, anyone who opted out, and
+ * anyone who can no longer read the post.
  */
 export const getStatusChangeRecipients = async (
   db: Db,
   postId: string,
   actorId: string | null,
+  isMember?: MembershipCheck,
 ): Promise<Recipient[]> => {
   const [upvoters, reporters] = await Promise.all([
     db
@@ -64,11 +72,18 @@ export const getStatusChangeRecipients = async (
     )
     .where(inArray(users.id, [...userIds]));
 
-  return rows
+  const optedIn = rows
     .filter((row) => row.postUpdates !== false && !!row.email)
     .map((row) => ({
       id: row.id,
       email: row.email,
       identityProviderId: row.identityProviderId,
     }));
+
+  // A private post's title and status are only for its current workspace
+  return keepPostAudience(
+    await getPostProjectAudience(db, postId),
+    optedIn,
+    isMember,
+  );
 };

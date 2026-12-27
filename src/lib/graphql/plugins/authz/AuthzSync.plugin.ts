@@ -13,6 +13,7 @@
 
 import { EXPORTABLE } from "graphile-export";
 import { deleteTuples, isAuthzEnabled, writeTuples } from "lib/authz";
+import { projectTuples, projectWorkspaceTuple } from "lib/authz/projectTuples";
 import { context, sideEffect } from "postgraphile/grafast";
 import { wrapPlans } from "postgraphile/utils";
 
@@ -27,11 +28,17 @@ type RowStep = Step & { get: (attr: string) => Step };
 
 /**
  * Sync project creation to authz store.
- * Links project directly to organization.
+ * Links the project to its workspace, and the workspace to its organization.
  */
 const syncCreateProject = (): PlanWrapperFn =>
   EXPORTABLE(
-    (_context, sideEffect, isAuthzEnabled, writeTuples): PlanWrapperFn =>
+    (
+      _context,
+      sideEffect,
+      isAuthzEnabled,
+      writeTuples,
+      projectTuples,
+    ): PlanWrapperFn =>
       (plan, _, fieldArgs) => {
         const $result = plan();
         const $input = fieldArgs.getRaw(["input", "project"]);
@@ -47,18 +54,12 @@ const syncCreateProject = (): PlanWrapperFn =>
 
           const { organizationId } = input as InsertProject;
 
-          await writeTuples([
-            {
-              user: `organization:${organizationId}`,
-              relation: "organization",
-              object: `project:${projectId}`,
-            },
-          ]);
+          await writeTuples(projectTuples(projectId as string, organizationId));
         });
 
         return $result;
       },
-    [context, sideEffect, isAuthzEnabled, writeTuples],
+    [context, sideEffect, isAuthzEnabled, writeTuples, projectTuples],
   );
 
 /**
@@ -66,7 +67,13 @@ const syncCreateProject = (): PlanWrapperFn =>
  */
 const syncDeleteProject = (): PlanWrapperFn =>
   EXPORTABLE(
-    (context, sideEffect, isAuthzEnabled, deleteTuples): PlanWrapperFn =>
+    (
+      context,
+      sideEffect,
+      isAuthzEnabled,
+      deleteTuples,
+      projectWorkspaceTuple,
+    ): PlanWrapperFn =>
       (plan, _, fieldArgs) => {
         const $projectId = fieldArgs.getRaw(["input", "rowId"]);
         const $db = context().get("db");
@@ -95,19 +102,20 @@ const syncDeleteProject = (): PlanWrapperFn =>
           async ([result, projectId, organizationId]) => {
             if (!result || !organizationId) return;
 
+            // Remove only the project link: the workspace->organization link
+            // is shared by the workspace's other projects
             await deleteTuples([
-              {
-                user: `organization:${organizationId}`,
-                relation: "organization",
-                object: `project:${projectId}`,
-              },
+              projectWorkspaceTuple(
+                projectId as string,
+                organizationId as string,
+              ),
             ]);
           },
         );
 
         return $result;
       },
-    [context, sideEffect, isAuthzEnabled, deleteTuples],
+    [context, sideEffect, isAuthzEnabled, deleteTuples, projectWorkspaceTuple],
   );
 
 /**

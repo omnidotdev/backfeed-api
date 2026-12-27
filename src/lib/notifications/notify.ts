@@ -15,6 +15,7 @@ import { getStatusChangeRecipients } from "lib/notifications/recipients";
 
 import type { NotificationProvider } from "@omnidotdev/providers";
 import type { dbPool } from "lib/db/db";
+import type { MembershipCheck } from "lib/notifications/audience";
 
 type Db = typeof dbPool;
 
@@ -91,9 +92,10 @@ export const buildSettingsUrl = (identityProviderId: string): string =>
   `${appBaseUrl}/profile/${encodeURIComponent(identityProviderId)}/account`;
 
 /**
- * Notify a post's stakeholders that its status changed. Resolves recipients,
- * builds the email from the post's current status + latest note, and sends one
- * message per recipient. Returns how many were sent (0 when nothing to do).
+ * Notify a post's stakeholders that its status changed. Resolves recipients
+ * (only those who may still read the post), builds the email from the post's
+ * current status + latest note, and sends one message per recipient. Returns
+ * how many were sent (0 when nothing to do).
  */
 export const notifyStatusChange = async (
   db: Db,
@@ -103,6 +105,7 @@ export const notifyStatusChange = async (
   resolveWorkspaceSlug: (
     organizationId: string,
   ) => Promise<string | null> = getOrgSlug,
+  isMember?: MembershipCheck,
 ): Promise<number> => {
   const post = await db.query.posts.findFirst({
     where: eq(posts.id, postId),
@@ -116,7 +119,12 @@ export const notifyStatusChange = async (
   // nothing to announce without a title + a status to announce
   if (!post?.title || !post.statusTemplate?.displayName) return 0;
 
-  const recipients = await getStatusChangeRecipients(db, postId, actorId);
+  const recipients = await getStatusChangeRecipients(
+    db,
+    postId,
+    actorId,
+    isMember,
+  );
   if (recipients.length === 0) return 0;
 
   const lastChange = await db.query.postStatusChanges.findFirst({

@@ -113,6 +113,7 @@ function recordBillingAccount(
  * FALLBACK ONLY: every value mirrors the product catalog SSOT (omni-api
  * planConfigs, backfeed block); edit the catalog first, then this map
  */
+// catalog-snapshot: backfeed max_projects max_feedback_users max_comments_per_post max_members max_admins (omni-api planConfigs.ts)
 const DEFAULT_LIMITS: Record<string, Record<string, number>> = {
   max_projects: { free: 2 },
   // -1 = unlimited, mirroring the product catalog SSOT (omni-api planConfigs:
@@ -127,9 +128,9 @@ const DEFAULT_LIMITS: Record<string, Record<string, number>> = {
 };
 
 /** Tier type */
-type Tier = "free" | "pro" | "team" | "enterprise";
+type Tier = "free" | "pro" | "team";
 
-const TIERS: readonly string[] = ["free", "pro", "team", "enterprise"];
+const TIERS: readonly string[] = ["free", "pro", "team"];
 
 const isTier = (value: string): value is Tier => TIERS.includes(value);
 

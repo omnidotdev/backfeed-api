@@ -20,6 +20,7 @@ import {
   isOrganizationAdmin,
   writeTuples,
 } from "lib/authz";
+import { projectTuples, projectWorkspaceTuple } from "lib/authz/projectTuples";
 import preset from "lib/config/graphile.config";
 import { signals, statusTemplates } from "lib/db/schema";
 import { checkOrganizationLimit, isWithinLimit } from "lib/entitlements";
@@ -55,9 +56,9 @@ import {
   valueForWorkspace,
 } from "lib/graphql/plugins/authorization/projectVisibility";
 import { validateOrgExists } from "lib/idp/validateOrg";
-import { logSafeError } from "lib/logging/logSafeError";
+import describeError from "lib/logging/describeError";
 import { deleteStorageObjects } from "lib/media/cleanupAttachments";
-import { moderateText } from "lib/moderation";
+import { moderateText, moderationRefusal } from "lib/moderation";
 import {
   getNotifications,
   getUnreadNotificationCount,
@@ -208,6 +209,7 @@ const generateGraphqlSchema = async () => {
         isOrganizationAdmin,
         writeTuples,
       },
+      "lib/authz/projectTuples": { projectTuples, projectWorkspaceTuple },
       "lib/db/schema": { signals, statusTemplates },
       "lib/feedback/changeStatus": { changePostStatus, getPostRef },
       "lib/feedback/dedupe": { findSimilarPosts },
@@ -244,9 +246,9 @@ const generateGraphqlSchema = async () => {
       },
       "lib/auth/organizations": { getDefaultOrganization },
       "lib/idp/validateOrg": { validateOrgExists },
-      "lib/logging/logSafeError": { logSafeError },
+      "lib/logging/describeError": { default: describeError },
       "lib/media/cleanupAttachments": { deleteStorageObjects },
-      "lib/moderation": { moderateText },
+      "lib/moderation": { moderateText, moderationRefusal },
       "lib/notifications/notify": { notifyStatusChange },
       "lib/notifications/center": {
         getNotifications,
