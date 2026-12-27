@@ -56,6 +56,7 @@ import {
   valueForWorkspace,
 } from "lib/graphql/plugins/authorization/projectVisibility";
 import { validateOrgExists } from "lib/idp/validateOrg";
+import describeError from "lib/logging/describeError";
 import { deleteStorageObjects } from "lib/media/cleanupAttachments";
 import { moderateText, moderationRefusal } from "lib/moderation";
 import {
@@ -245,6 +246,7 @@ const generateGraphqlSchema = async () => {
       },
       "lib/auth/organizations": { getDefaultOrganization },
       "lib/idp/validateOrg": { validateOrgExists },
+      "lib/logging/describeError": { default: describeError },
       "lib/media/cleanupAttachments": { deleteStorageObjects },
       "lib/moderation": { moderateText, moderationRefusal },
       "lib/notifications/notify": { notifyStatusChange },

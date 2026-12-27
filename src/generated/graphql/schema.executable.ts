@@ -20,6 +20,7 @@ import { deletePostStatusChange, getStatusChangePostId, recordPostStatusChange, 
 import { syncReferences } from "lib/feedback/syncReferences";
 import { FEATURE_KEYS, billingBypassOrgIds } from "lib/graphql/plugins/authorization/constants";
 import { applyProjectVisibility, isCommentVisible, isPostVisible, isProjectVisible, isVisibleTo, memberOrganizationIds, valueForWorkspace } from "lib/graphql/plugins/authorization/projectVisibility";
+import lib_logging_describeError from "lib/logging/describeError";
 import { deleteStorageObjects } from "lib/media/cleanupAttachments";
 import { moderateText, moderationRefusal } from "lib/moderation";
 import { getNotifications, getUnreadNotificationCount, markAllNotificationsRead, markNotificationsRead, notifyOnComment, notifyOnPostCreated, notifyOnReaction, notifyStatusChangeInApp } from "lib/notifications/center";
@@ -6490,7 +6491,7 @@ const planWrapper27 = (plan, _, fieldArgs) => {
         description
       }));
     } catch (error) {
-      console.error("[Signal Provenance] Failed to record provenance signal:", error);
+      console.error("[Signal Provenance] Failed to record provenance signal:", lib_logging_describeError(error));
     }
   });
   return $result;
