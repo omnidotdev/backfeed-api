@@ -11,9 +11,14 @@
 import { randomUUID } from "node:crypto";
 
 import { extractBearerToken } from "@omnidotdev/providers/graphql";
-import { Elysia, t } from "elysia";
+import { Elysia, status, t } from "elysia";
 import { PUBLIC_API_URL, protectRoutes } from "lib/config/env.config";
 import { verifyBackfeedAccessToken } from "lib/graphql/plugins/authentication.plugin";
+import {
+  SESSION_UNAVAILABLE_MESSAGE,
+  isTokenRefused,
+} from "lib/graphql/sessionErrors";
+import describeError from "lib/logging/describeError";
 import { imageRefusal, moderateImage } from "lib/moderation/image";
 import { storage } from "lib/providers";
 
@@ -26,7 +31,9 @@ const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 /**
  * Resolve the uploader's subject (IDP id) from a bearer token, checked the
  * same way as a GraphQL request (audience for a JWT, then userinfo). Returns
- * null when the token is missing, refused or cannot be checked.
+ * null when the token is missing or refused.
+ * @throws A 503 answer when the token cannot be checked: a 401 would tell the
+ * app to end a session that may still be valid
  */
 const resolveSubject = async (
   authorization: string | null,
@@ -36,8 +43,11 @@ const resolveSubject = async (
 
   try {
     return (await verifyBackfeedAccessToken(token)).sub;
-  } catch {
-    return null;
+  } catch (err) {
+    if (isTokenRefused(err)) return null;
+
+    console.error("[Auth] Token check failed:", describeError(err));
+    throw status(503, { error: SESSION_UNAVAILABLE_MESSAGE });
   }
 };
 
