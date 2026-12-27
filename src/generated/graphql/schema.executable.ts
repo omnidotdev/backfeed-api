@@ -110,7 +110,7 @@ const deletedIdentityCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "22186",
+    oid: "17542",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -174,7 +174,7 @@ const spec_postTag = {
     }
   },
   extensions: {
-    oid: "21968",
+    oid: "17324",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -256,7 +256,7 @@ const spec_postStatusChange = {
     }
   },
   extensions: {
-    oid: "22056",
+    oid: "17412",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -345,7 +345,7 @@ const spec_reaction = {
     }
   },
   extensions: {
-    oid: "22018",
+    oid: "17374",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -428,7 +428,7 @@ const spec_tag = {
     }
   },
   extensions: {
-    oid: "21981",
+    oid: "17337",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -524,7 +524,7 @@ const spec_comment = {
     }
   },
   extensions: {
-    oid: "21477",
+    oid: "16833",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -597,7 +597,7 @@ const notificationPreferenceCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "22084",
+    oid: "17440",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -622,7 +622,9 @@ const spec_user = {
       notNull: true,
       hasDefault: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -643,7 +645,9 @@ const spec_user = {
     username: {
       codec: TYPES.text,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -654,7 +658,7 @@ const spec_user = {
       notNull: true,
       extensions: {
         tags: {
-          behavior: "-filterBy -orderBy"
+          behavior: "-filterBy -orderBy -attribute:update"
         },
         canSelect: true,
         canInsert: true,
@@ -666,7 +670,9 @@ const spec_user = {
       notNull: true,
       hasDefault: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -677,7 +683,9 @@ const spec_user = {
       notNull: true,
       hasDefault: true,
       extensions: {
-        __proto__: null,
+        tags: {
+          behavior: "-attribute:update"
+        },
         canSelect: true,
         canInsert: true,
         canUpdate: true
@@ -704,7 +712,7 @@ const spec_user = {
     }
   },
   extensions: {
-    oid: "21609",
+    oid: "16965",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -816,7 +824,7 @@ const spec_projectStatusConfig = {
     }
   },
   extensions: {
-    oid: "21573",
+    oid: "16929",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -910,7 +918,7 @@ const spec_projectLink = {
     }
   },
   extensions: {
-    oid: "21790",
+    oid: "17146",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1025,7 +1033,7 @@ const notificationCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "22150",
+    oid: "17506",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1148,7 +1156,7 @@ const spec_postReference = {
     }
   },
   extensions: {
-    oid: "22121",
+    oid: "17477",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1255,7 +1263,7 @@ const wardenSyncQueueCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "21824",
+    oid: "17180",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1276,7 +1284,7 @@ const voteTypeCodec = enumCodec({
   values: ["up", "down"],
   description: undefined,
   extensions: {
-    oid: "21460",
+    oid: "16816",
     pg: {
       serviceName: "main",
       schemaName: "public",
@@ -1369,7 +1377,7 @@ const spec_vote = {
     }
   },
   extensions: {
-    oid: "21630",
+    oid: "16986",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1481,7 +1489,7 @@ const spec_signalCluster = {
     }
   },
   extensions: {
-    oid: "21915",
+    oid: "17271",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1628,7 +1636,7 @@ const spec_attachment = {
     }
   },
   extensions: {
-    oid: "21885",
+    oid: "17241",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1767,7 +1775,7 @@ const spec_statusTemplate = {
     }
   },
   extensions: {
-    oid: "21590",
+    oid: "16946",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1941,7 +1949,7 @@ const spec_signal = {
     }
   },
   extensions: {
-    oid: "21844",
+    oid: "17200",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2138,7 +2146,7 @@ const spec_post = {
     }
   },
   extensions: {
-    oid: "21523",
+    oid: "16879",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2304,7 +2312,7 @@ const spec_project = {
     }
   },
   extensions: {
-    oid: "21540",
+    oid: "16896",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -5054,12 +5062,6 @@ function CommentInput_messageApply(obj, val, info) {
   obj.set("message", bakedInputRuntime(info.schema, info.field.type, val));
 }
 const CreateUserPayload_userEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(otherSource_userPgResource, userUniques[0].attributes, $mutation, fieldArgs);
-function UserInput_usernameApply(obj, val, info) {
-  obj.set("username", bakedInputRuntime(info.schema, info.field.type, val));
-}
-function UserInput_emailApply(obj, val, info) {
-  obj.set("email", bakedInputRuntime(info.schema, info.field.type, val));
-}
 function UserInput_avatarUrlApply(obj, val, info) {
   obj.set("avatar_url", bakedInputRuntime(info.schema, info.field.type, val));
 }
@@ -17624,11 +17626,6 @@ input UpdateUserInput {
 
 """Represents an update to a \`User\`. Fields that are set will be updated."""
 input UserPatch {
-  rowId: UUID
-  username: String
-  email: String
-  createdAt: Datetime
-  updatedAt: Datetime
   name: String
   avatarUrl: String
 }
@@ -28031,26 +28028,25 @@ export const inputObjects = {
     plans: {
       avatarUrl: UserInput_avatarUrlApply,
       createdAt: PostTagInput_createdAtApply,
-      email: UserInput_emailApply,
+      email(obj, val, info) {
+        obj.set("email", bakedInputRuntime(info.schema, info.field.type, val));
+      },
       identityProviderId(obj, val, info) {
         obj.set("identity_provider_id", bakedInputRuntime(info.schema, info.field.type, val));
       },
       name: TagInput_nameApply,
       rowId: PostTagInput_rowIdApply,
       updatedAt: TagInput_updatedAtApply,
-      username: UserInput_usernameApply
+      username(obj, val, info) {
+        obj.set("username", bakedInputRuntime(info.schema, info.field.type, val));
+      }
     }
   },
   UserPatch: {
     baked: createObjectAndApplyChildren,
     plans: {
       avatarUrl: UserInput_avatarUrlApply,
-      createdAt: PostTagInput_createdAtApply,
-      email: UserInput_emailApply,
-      name: TagInput_nameApply,
-      rowId: PostTagInput_rowIdApply,
-      updatedAt: TagInput_updatedAtApply,
-      username: UserInput_usernameApply
+      name: TagInput_nameApply
     }
   },
   UUIDFilter: {

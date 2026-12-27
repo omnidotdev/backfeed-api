@@ -9090,11 +9090,6 @@ input UpdateUserInput {
 
 """Represents an update to a `User`. Fields that are set will be updated."""
 input UserPatch {
-  rowId: UUID
-  username: String
-  email: String
-  createdAt: Datetime
-  updatedAt: Datetime
   name: String
   avatarUrl: String
 }
