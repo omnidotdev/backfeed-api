@@ -260,10 +260,12 @@ describe("GraphQL authentication token policy", () => {
     expect(await resolve(token)).toBe(user.id);
   });
 
-  test("signs out a token userinfo cannot check and never verified", async () => {
+  test("is unavailable to a token userinfo cannot check and never verified", async () => {
     const { resolve } = setup("enforce", "down");
 
-    expect(await resolve(await accessToken(BACKFEED))).toBeNull();
+    await expect(resolve(await accessToken(BACKFEED))).rejects.toThrow(
+      "We couldn't confirm your session",
+    );
   });
 
   test("accepts Backfeed's audience from a comma-separated list", async () => {
