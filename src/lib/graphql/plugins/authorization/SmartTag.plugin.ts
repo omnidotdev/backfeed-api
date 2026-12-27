@@ -32,8 +32,19 @@ const SmartTagPlugin = jsonPgSmartTags({
           // `user.deleted` both find the user by it
           identity_provider_id: { tags: { behavior: "-attribute:update" } },
           // An account's address is the person's own (see UserEmail.plugin):
-          // no caller may look a user up, filter, or sort by it
-          email: { tags: { behavior: "-filterBy -orderBy" } },
+          // no caller may look a user up, filter, or sort by it. It is also
+          // unique and comes from the identity provider at sign-in, so an
+          // update never sets it
+          email: {
+            tags: { behavior: "-filterBy -orderBy -attribute:update" },
+          },
+          // Unique, and set from the identity provider at sign-in like the email
+          username: { tags: { behavior: "-attribute:update" } },
+          // The key every row a user owns points at, and the row's own
+          // timestamps, are the server's
+          id: { tags: { behavior: "-attribute:update" } },
+          created_at: { tags: { behavior: "-attribute:update" } },
+          updated_at: { tags: { behavior: "-attribute:update" } },
         },
         constraint: {
           // Drops the generated `userByEmail` lookup, which answered anyone
