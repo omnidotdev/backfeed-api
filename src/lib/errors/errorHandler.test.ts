@@ -87,7 +87,10 @@ const probeRoutes = new Elysia({ prefix: "/probe" })
   .get("/thrown-redirect", () => {
     throw redirect("/elsewhere");
   })
-  .post("/validated", () => "ok", { body: t.Object({ a: t.String() }) });
+  .post("/validated", () => "ok", { body: t.Object({ a: t.String() }) })
+  .post("/image", () => "ok", {
+    body: t.Object({ file: t.File({ type: "image/png" }) }),
+  });
 
 // Mounted as server.ts mounts them
 const app = new Elysia()
@@ -286,6 +289,20 @@ describe("intended answers are unchanged", () => {
       type: "validation",
       on: "body",
     });
+  });
+
+  test("a file whose content is not its type is still a 422", async () => {
+    const form = new FormData();
+    form.append("file", new File(["text"], "a.png", { type: "image/png" }));
+
+    const response = await call("POST", "/probe/image", form);
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      type: "validation",
+      on: "body",
+    });
+    expect(consoleError).not.toHaveBeenCalled();
   });
 
   test("a GraphQL error is still answered by GraphQL", async () => {
