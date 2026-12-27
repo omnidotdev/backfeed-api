@@ -184,6 +184,7 @@ describe("GraphQL schema surface", () => {
       AttachmentPatch: ["postId", "userId", "storageKey"],
       VotePatch: ["postId", "userId"],
       ReactionPatch: ["postId", "commentId", "userId"],
+      UserPatch: ["identityProviderId"],
     };
 
     for (const [name, keys] of Object.entries(fixedKeys)) {
