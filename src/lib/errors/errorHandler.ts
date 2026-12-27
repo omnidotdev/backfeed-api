@@ -2,6 +2,7 @@ import {
   Elysia,
   ElysiaCustomStatusResponse,
   InvalidCookieSignature,
+  InvalidFileType,
   NotFoundError,
   ParseError,
   ValidationError,
@@ -19,6 +20,7 @@ const GENERIC_MESSAGE = "An error occurred";
 const INTENDED = [
   ElysiaCustomStatusResponse,
   InvalidCookieSignature,
+  InvalidFileType,
   NotFoundError,
   ParseError,
   Response,
