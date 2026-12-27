@@ -118,10 +118,9 @@ const setup = (mode: string | undefined, userinfo: Userinfo = "ok") => {
         headers: { authorization: `Bearer ${token}` },
       }),
       db: {
-        insert: () => ({
-          values: () => ({
-            onConflictDoUpdate: () => ({ returning: async () => [user] }),
-          }),
+        // A returning user, whose row sign-in refreshes
+        update: () => ({
+          set: () => ({ where: () => ({ returning: async () => [user] }) }),
         }),
       },
     } as unknown as GraphQLContext;

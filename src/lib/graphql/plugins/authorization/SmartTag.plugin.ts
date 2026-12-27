@@ -1,3 +1,4 @@
+import { deletedIdentitySmartTags } from "@omnidotdev/providers/deleted-identity";
 import { jsonPgSmartTags } from "postgraphile/utils";
 
 /**
@@ -22,8 +23,14 @@ const SmartTagPlugin = jsonPgSmartTags({
   version: 1,
   config: {
     class: {
+      // Deleted accounts are recorded only by the identity webhook and read
+      // only when a user would be created; never part of the public API
+      ...deletedIdentitySmartTags.class,
       user: {
         attribute: {
+          // The account a user belongs to is set once, at sign-in: sign-in and
+          // `user.deleted` both find the user by it
+          identity_provider_id: { tags: { behavior: "-attribute:update" } },
           // An account's address is the person's own (see UserEmail.plugin):
           // no caller may look a user up, filter, or sort by it
           email: { tags: { behavior: "-filterBy -orderBy" } },

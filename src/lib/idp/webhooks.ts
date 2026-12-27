@@ -11,9 +11,10 @@ import { eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { AUTH_WEBHOOK_SECRET } from "lib/config/env.config";
 import { dbPool } from "lib/db/db";
-import { projects, statusTemplates, users } from "lib/db/schema";
+import { projects, statusTemplates } from "lib/db/schema";
 import { checkOrganizationLimit } from "lib/entitlements";
 import { DEFAULT_STATUS_TEMPLATES } from "lib/graphql/plugins/defaults/DefaultStatusTemplates.plugin";
+import { deleteAccountUser } from "lib/idp/deleteAccountUser";
 import { getOrgMemberCounts } from "lib/idp/members";
 
 interface OrganizationCreatedPayload {
@@ -237,28 +238,22 @@ async function handleOrganizationDeleted(
 
 /**
  * Handle user deleted event.
- * Deletes the local user record.
+ * Records the account as deleted and deletes the local user record.
  * Cascading deletes will clean up posts, comments, votes created by this user.
  */
 async function handleUserDeleted(payload: UserDeletedPayload): Promise<void> {
   const { userId } = payload;
 
   try {
-    // Delete the user record (cascades to posts, comments, votes via FKs)
-    const result = await dbPool
-      .delete(users)
-      .where(eq(users.identityProviderId, userId))
-      .returning({ id: users.id });
+    // Records the account as deleted, so sign-in never creates its user again,
+    // and deletes the user in the same transaction
+    const deletedUserId = await deleteAccountUser(dbPool, userId);
 
-    if (result.length > 0) {
-      console.log(
-        `Deleted user ${result[0].id} (IDP user ${userId} was deleted)`,
-      );
-    } else {
-      console.log(
-        `No local user found for IDP user ${userId} (may not exist in this app)`,
-      );
-    }
+    console.log(
+      deletedUserId
+        ? `Deleted user ${deletedUserId} (its account was deleted)`
+        : "No local user for a deleted account, recorded the deletion",
+    );
   } catch (err) {
     console.error(`Failed to delete user for IDP user ${userId}:`, err);
     throw err;
