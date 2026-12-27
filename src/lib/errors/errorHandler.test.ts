@@ -65,7 +65,13 @@ const { createRateLimit } = await import("lib/middleware/rateLimit");
 const probeRoutes = new Elysia({ prefix: "/probe" })
   .get("/upstream", () => {
     // Carries the upstream's status, which is not the caller's
-    throw Object.assign(new Error(PRIVATE_DETAIL), { status: 401 });
+    throw Object.assign(new Error(PRIVATE_DETAIL), {
+      status: 401,
+      type: "api_error",
+      code: PRIVATE_DETAIL,
+      statusCode: 401,
+      requestId: "req_1",
+    });
   })
   .get("/status-set", ({ set }) => {
     set.status = 403;
@@ -152,6 +158,17 @@ const failQueries = () => {
     )) as never);
 };
 
+/** The one log line's first line, its frames checked to be frames only */
+const loggedSummary = () => {
+  expect(consoleError).toHaveBeenCalledTimes(1);
+  const [summary, ...frames] = String(consoleError.mock.calls[0]?.[0]).split(
+    "\n",
+  );
+  for (const frame of frames) expect(frame).toMatch(/^\s+at \S/);
+
+  return { summary, framed: frames.length > 0 };
+};
+
 beforeEach(() => {
   mock.module("lib/config/env.config", () => env);
   consoleError = spyOn(console, "error").mockImplementation(() => {});
@@ -180,24 +197,30 @@ describe("an unexpected error", () => {
     // Still readable by the app's origin
     expect(response.headers.get("access-control-allow-origin")).toBe(ORIGIN);
 
-    // The whole log: the route's pattern, the error's name and its code
-    expect(consoleError.mock.calls).toEqual([
-      ["[Error] GET /authz/tuples: Error (57P01)"],
-    ]);
+    // The route's pattern and the error's name and code, never its message
+    expect(loggedSummary()).toEqual({
+      summary: "[Error] GET /authz/tuples: Error (cause=57P01)",
+      framed: true,
+    });
   });
 
   test.each([
-    ["/probe/upstream", "Error"],
-    ["/probe/status-set", "Error"],
-    ["/probe/not-an-error", "unknown error"],
-  ])("%s is a generic 500", async (path, described) => {
+    [
+      "/probe/upstream",
+      "Error (type=api_error, statusCode=401, requestId=req_1)",
+      true,
+    ],
+    ["/probe/status-set", "Error", true],
+    ["/probe/not-an-error", "unknown error", false],
+  ])("%s is a generic 500", async (path, described, framed) => {
     const response = await call("GET", path);
 
     expect(response.status).toBe(500);
     expect(await response.text()).toBe(GENERIC);
-    expect(consoleError.mock.calls).toEqual([
-      [`[Error] GET ${path}: ${described}`],
-    ]);
+    expect(loggedSummary()).toEqual({
+      summary: `[Error] GET ${path}: ${described}`,
+      framed,
+    });
   });
 });
 

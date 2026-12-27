@@ -1,7 +1,6 @@
 import { clientIpKey } from "@omnidotdev/providers";
-import { rateLimit } from "elysia-rate-limit";
 
-import type { Options } from "elysia-rate-limit";
+import { refundingRateLimit } from "./refundingRateLimit";
 
 /**
  * Reverse proxies in front of Backfeed that append to `x-forwarded-for`:
@@ -57,8 +56,10 @@ const isRateLimitExempt = (request: Request): boolean => {
  * entitlements webhook
  * @param overrides - Option overrides, for tests
  */
-export const createRateLimit = (overrides: Partial<Options> = {}) =>
-  rateLimit({
+export const createRateLimit = (
+  overrides: Partial<Parameters<typeof refundingRateLimit>[0]> = {},
+) =>
+  refundingRateLimit({
     max: 100,
     duration: 60_000,
     skip: isRateLimitExempt,

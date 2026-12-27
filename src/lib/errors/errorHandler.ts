@@ -6,7 +6,8 @@ import {
   ParseError,
   ValidationError,
 } from "elysia";
-import describeError from "lib/logging/describeError";
+import describeError, { stackFrames } from "lib/logging/describeError";
+import { giveBackSlots } from "lib/middleware/refundingRateLimit";
 
 /** Message a caller gets for any unexpected error */
 const GENERIC_MESSAGE = "An error occurred";
@@ -25,23 +26,29 @@ const INTENDED = [
 ];
 
 /**
- * Error handler for every route of the app that uses it (`global`: a plugin's
- * hooks otherwise cover only its own routes). Mount it before the routes, since
- * a route only gets the hooks registered ahead of it.
+ * Error handler for the routes mounted after it (`global`: a plugin's hooks
+ * otherwise cover only its own routes). Mount it first: it answers before a
+ * rate limiter's own error hook can run, so it gives a failed request's slot
+ * back itself.
  *
  * An intended answer is left to Elysia. Anything else is unexpected and answers
  * a generic 500, whatever status the error or `set.status` carries, so refuse a
  * request by returning or throwing `status(...)`, never a plain `Error`. The
- * log names the route's pattern and the error's name and code, never its
- * message, which can repeat the request's data
+ * log names the route's pattern, what the error is and where it came from,
+ * never its message, which can repeat the request's data
  */
 const errorHandler = new Elysia({ name: "error-handler" }).onError(
   { as: "global" },
-  ({ error, request, route, set }) => {
+  async ({ error, request, route, set }) => {
+    await giveBackSlots(request);
+
     if (INTENDED.some((type) => error instanceof type)) return;
 
     console.error(
-      `[Error] ${request.method} ${route}: ${describeError(error)}`,
+      [
+        `[Error] ${request.method} ${route}: ${describeError(error)}`,
+        ...stackFrames(error),
+      ].join("\n"),
     );
 
     // Replaces a status the route set, or one the error carries
