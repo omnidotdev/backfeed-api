@@ -11,8 +11,13 @@
 import { randomBytes } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
+import appConfig from "lib/config/app.config";
 import { projects, signals } from "lib/db/schema";
+import { getOrgSlug } from "lib/idp/orgSlug";
+import { moderateText } from "lib/moderation";
+import { buildPostUrl } from "lib/notifications/notify";
 
+import { findSimilarPosts } from "./dedupe";
 import { ingestSignal } from "./promote";
 
 import type { dbPool } from "lib/db/db";
@@ -55,7 +60,13 @@ export const findIntakeProject = async (db: Db, key: string) => {
   if (!key.startsWith(INTAKE_KEY_PREFIX)) return null;
 
   const [project] = await db
-    .select({ id: projects.id, organizationId: projects.organizationId })
+    .select({
+      id: projects.id,
+      organizationId: projects.organizationId,
+      slug: projects.slug,
+      prefix: projects.prefix,
+      isPublic: projects.isPublic,
+    })
     .from(projects)
     .where(eq(projects.intakeKey, key));
 
@@ -77,6 +88,59 @@ export const cleanPageUrl = (value?: string | null): string | null => {
   } catch {
     return null;
   }
+};
+
+type IntakeProject = NonNullable<Awaited<ReturnType<typeof findIntakeProject>>>;
+
+/**
+ * Address of the project's board, where whoever sent feedback can vote. Null for
+ * a private project, whose board they could not open
+ */
+export const getBoardUrl = async (
+  project: IntakeProject,
+): Promise<string | null> => {
+  if (!project.isPublic) return null;
+
+  const workspaceSlug = await getOrgSlug(project.organizationId);
+  if (!workspaceSlug) return null;
+
+  return `${appConfig.url.replace(/\/+$/, "")}/@${encodeURIComponent(workspaceSlug)}/${encodeURIComponent(project.slug)}`;
+};
+
+/** How close a post has to be before the widget offers it as the same idea */
+const MATCH_THRESHOLD = 0.25;
+
+/** Most posts the widget offers for one draft */
+const MAX_MATCHES = 3;
+
+/**
+ * Posts already on a public board that a draft may repeat, so its writer can
+ * vote on one instead. Compared by text alone: the key is public, so a model
+ * call here would let anyone spend the workspace's AI allowance
+ */
+export const findMatches = async (
+  db: Db,
+  project: IntakeProject,
+  draft: string,
+) => {
+  if (!project.isPublic) return [];
+
+  const workspaceSlug = await getOrgSlug(project.organizationId);
+  if (!workspaceSlug) return [];
+
+  const similar = await findSimilarPosts(db, project.id, draft, MAX_MATCHES);
+
+  return similar.flatMap(({ number, score, status, title }) => {
+    if (score < MATCH_THRESHOLD || !title || number == null) return [];
+
+    const url = buildPostUrl({
+      workspaceSlug,
+      projectSlug: project.slug,
+      prefix: project.prefix,
+      number,
+    });
+    return url ? [{ title, status: status?.displayName ?? null, url }] : [];
+  });
 };
 
 /** Feedback as the intake endpoint receives it */
@@ -116,16 +180,21 @@ export const receiveFeedback = async (
   }
 
   const pageUrl = cleanPageUrl(feedback.pageUrl);
+  const message = feedback.message.trim();
+  // Marked rather than refused: an angry message can still be a real problem,
+  // and only the workspace sees it. The board refuses it on the way in
+  const { flagged } = await moderateText(message);
 
   await ingestSignal(db, {
     organizationId: project.organizationId,
     projectId: project.id,
     source: "widget",
     type: feedback.type,
-    rawContent: feedback.message.trim(),
+    rawContent: message,
     sourceMetadata: {
       ...(pageUrl && { pageUrl }),
       ...(externalId && { externalId }),
+      ...(flagged && { flagged }),
     },
   });
 

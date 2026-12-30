@@ -18,6 +18,8 @@ import type { dbPool } from "../db/db";
 const DATABASE_URL = process.env.DATABASE_URL;
 
 const realAuthz = { ...(await import("lib/authz")) };
+const realModeration = { ...(await import("lib/moderation")) };
+const realOrgSlug = { ...(await import("lib/idp/orgSlug")) };
 
 test("a page address loses its query string and fragment", () => {
   expect(cleanPageUrl("https://shop.example/cart?token=abc#step")).toBe(
@@ -92,6 +94,12 @@ describe.skipIf(!DATABASE_URL)("feedback intake (db integration)", () => {
       checkPermission: async () => isAdmin,
     }));
 
+    mock.module("lib/moderation", () => ({
+      ...realModeration,
+      moderateText: async (text: string) => ({ flagged: /damn/.test(text) }),
+    }));
+    mock.module("lib/idp/orgSlug", () => ({ getOrgSlug: async () => "acme" }));
+
     pool = new Pool({ connectionString: DATABASE_URL });
     db = drizzle({ client: pool, schema, casing: "snake_case" });
 
@@ -114,6 +122,8 @@ describe.skipIf(!DATABASE_URL)("feedback intake (db integration)", () => {
 
   afterAll(async () => {
     mock.module("lib/authz", () => realAuthz);
+    mock.module("lib/moderation", () => realModeration);
+    mock.module("lib/idp/orgSlug", () => realOrgSlug);
     await db
       .delete(projects)
       .where(eq(projects.organizationId, organizationId));
@@ -202,6 +212,77 @@ describe.skipIf(!DATABASE_URL)("feedback intake (db integration)", () => {
     const app = createApp(1);
     expect((await send(app, { message: "One" })).status).toBe(200);
     expect((await send(app, { message: "Two" })).status).toBe(429);
+  });
+
+  test("flagged feedback is kept and marked, but refused by the board", async () => {
+    const response = await send(createApp(), {
+      message: "The damn export hangs",
+      externalId: "flagged-1",
+    });
+    expect(response.status).toBe(200);
+
+    const signal = (await inbox()).find(({ rawContent }) =>
+      rawContent.startsWith("The damn"),
+    )!;
+    expect(signal.sourceMetadata).toMatchObject({ flagged: true });
+
+    const promote = (input: Record<string, unknown>) =>
+      mutate(
+        `mutation ($input: PromoteSignalToPostInput!) {
+          promoteSignalToPost(input: $input) { title }
+        }`,
+        { input: { signalId: signal.id, ...input } },
+      );
+
+    // The original text goes on the post unless it is replaced
+    for (const input of [{}, { title: "Export hangs" }]) {
+      const refused = await promote(input);
+      expect(refused.errors?.[0]?.message).toContain("content check");
+    }
+    const kept = await promote({ title: "Export hangs", description: "" });
+    expect(kept.errors).toBeUndefined();
+  });
+
+  test("a draft finds the ideas already on a public board", async () => {
+    const app = createApp();
+    const match = async (draft: string) => {
+      const response = await app.handle(
+        new Request("http://localhost/intake/matches", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-backfeed-key": key,
+          },
+          body: JSON.stringify({ draft }),
+        }),
+      );
+      expect(response.headers.get("access-control-allow-origin")).toBe("*");
+      return ((await response.json()) as { matches: unknown[] }).matches;
+    };
+    const boardUrl = async () =>
+      (
+        (await (await send(app, { message: "Hello" })).json()) as {
+          boardUrl: string | null;
+        }
+      ).boardUrl;
+
+    expect(await match("export hangs")).toMatchObject([
+      { title: "Export hangs", url: expect.stringContaining("/@acme/intake-") },
+    ]);
+    expect(await match("zebra crossing colors")).toEqual([]);
+    expect(await boardUrl()).toEndWith(`/@acme/intake-${runId}`);
+
+    // A private board is nobody else's to see
+    await db
+      .update(projects)
+      .set({ isPublic: false })
+      .where(eq(projects.id, projectId));
+    expect(await match("export hangs")).toEqual([]);
+    expect(await boardUrl()).toBeNull();
+    await db
+      .update(projects)
+      .set({ isPublic: true })
+      .where(eq(projects.id, projectId));
   });
 
   test("replacing or removing the key stops the old one", async () => {

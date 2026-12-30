@@ -112,7 +112,7 @@ const deletedIdentityCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17546",
+    oid: "17542",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -176,7 +176,7 @@ const spec_postTag = {
     }
   },
   extensions: {
-    oid: "17328",
+    oid: "17324",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -258,7 +258,7 @@ const spec_postStatusChange = {
     }
   },
   extensions: {
-    oid: "17416",
+    oid: "17412",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -347,7 +347,7 @@ const spec_reaction = {
     }
   },
   extensions: {
-    oid: "17378",
+    oid: "17374",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -430,7 +430,7 @@ const spec_tag = {
     }
   },
   extensions: {
-    oid: "17341",
+    oid: "17337",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -526,7 +526,7 @@ const spec_comment = {
     }
   },
   extensions: {
-    oid: "16837",
+    oid: "16833",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -599,7 +599,7 @@ const notificationPreferenceCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17444",
+    oid: "17440",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -714,7 +714,7 @@ const spec_user = {
     }
   },
   extensions: {
-    oid: "16969",
+    oid: "16965",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -826,7 +826,7 @@ const spec_projectStatusConfig = {
     }
   },
   extensions: {
-    oid: "16933",
+    oid: "16929",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -920,7 +920,7 @@ const spec_projectLink = {
     }
   },
   extensions: {
-    oid: "17150",
+    oid: "17146",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1035,7 +1035,7 @@ const notificationCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17510",
+    oid: "17506",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1158,7 +1158,7 @@ const spec_postReference = {
     }
   },
   extensions: {
-    oid: "17481",
+    oid: "17477",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1265,7 +1265,7 @@ const wardenSyncQueueCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17184",
+    oid: "17180",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1286,7 +1286,7 @@ const voteTypeCodec = enumCodec({
   values: ["up", "down"],
   description: undefined,
   extensions: {
-    oid: "16820",
+    oid: "16816",
     pg: {
       serviceName: "main",
       schemaName: "public",
@@ -1379,7 +1379,7 @@ const spec_vote = {
     }
   },
   extensions: {
-    oid: "16990",
+    oid: "16986",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1491,7 +1491,7 @@ const spec_signalCluster = {
     }
   },
   extensions: {
-    oid: "17275",
+    oid: "17271",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1638,7 +1638,7 @@ const spec_attachment = {
     }
   },
   extensions: {
-    oid: "17245",
+    oid: "17241",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1777,7 +1777,7 @@ const spec_statusTemplate = {
     }
   },
   extensions: {
-    oid: "16950",
+    oid: "16946",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1951,7 +1951,7 @@ const spec_signal = {
     }
   },
   extensions: {
-    oid: "17204",
+    oid: "17200",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2148,7 +2148,7 @@ const spec_post = {
     }
   },
   extensions: {
-    oid: "16883",
+    oid: "16879",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2325,7 +2325,7 @@ const spec_project = {
     }
   },
   extensions: {
-    oid: "16900",
+    oid: "16896",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -6052,6 +6052,10 @@ const planWrapper19 = (plan, _, fieldArgs) => {
     {
       const post = input;
       if (post.userId !== observer.id) throw Error("Unauthorized");
+      const refusal = moderationRefusal(await moderateText([post.title, post.description].filter(Boolean).join(`
+
+`)));
+      if (refusal) throw refusal;
       const project = await db.query.projects.findFirst({
         where(table, {
           eq
@@ -7287,6 +7291,16 @@ const planWrapper45 = (plan, _, fieldArgs) => {
         statusTemplateId,
         organizationId: post.project.organizationId
       }))) throw Error("Invalid status");
+      {
+        const {
+            title,
+            description
+          } = patch ?? {},
+          refusal = moderationRefusal(await moderateText([title, description].filter(Boolean).join(`
+
+`)));
+        if (refusal) throw refusal;
+      }
     }
   });
   return plan();
@@ -20818,10 +20832,15 @@ ${String(oldPlan64)}`);
           const [input, observer, db] = values;
           if (!observer) throw new GraphQLError("Unauthorized");
           const [signal] = await db.select({
-            organizationId: signals.organizationId
+            organizationId: signals.organizationId,
+            rawContent: signals.rawContent
           }).from(signals).where(eq(signals.id, input.signalId));
           if (!signal) throw new GraphQLError("Signal not found");
           if (!(await checkPermission(observer.identityProviderId, "organization", signal.organizationId, "admin"))) throw new GraphQLError("Insufficient permissions");
+          const refusal = moderationRefusal(await moderateText([input.title, input.description ?? signal.rawContent].filter(Boolean).join(`
+
+`)));
+          if (refusal) throw refusal;
           const {
             post,
             merged
