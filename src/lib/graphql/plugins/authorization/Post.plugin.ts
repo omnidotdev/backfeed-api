@@ -4,6 +4,7 @@ import {
   isOrganizationStatusTemplate,
   resolveDefaultStatusTemplateId,
 } from "lib/feedback/defaultStatus";
+import { moderateText, moderationRefusal } from "lib/moderation";
 import { context, sideEffect } from "postgraphile/grafast";
 import { wrapPlans } from "postgraphile/utils";
 
@@ -32,6 +33,8 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
       billingBypassOrgIds,
       FEATURE_KEYS,
       isWithinLimit,
+      moderateText,
+      moderationRefusal,
       isOrganizationStatusTemplate,
       resolveDefaultStatusTemplateId,
       isVisibleTo,
@@ -68,6 +71,14 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
               // A post is always authored by the caller; the input's userId was
               // previously trusted, so anyone could post as anyone
               if (post.userId !== observer.id) throw new Error("Unauthorized");
+
+              // Screen the text before it reaches the board, like a comment
+              const refusal = moderationRefusal(
+                await moderateText(
+                  [post.title, post.description].filter(Boolean).join("\n\n"),
+                ),
+              );
+              if (refusal) throw refusal;
 
               const project = await db.query.projects.findFirst({
                 where: (table, { eq }) => eq(table.id, post.projectId),
@@ -166,6 +177,19 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
                 }))
               )
                 throw new Error("Invalid status");
+
+              // An edit is screened too, or it would be the way around the
+              // check on a new post
+              if (scope === "update") {
+                const { title, description } = (patch ??
+                  {}) as Partial<InsertPost>;
+                const refusal = moderationRefusal(
+                  await moderateText(
+                    [title, description].filter(Boolean).join("\n\n"),
+                  ),
+                );
+                if (refusal) throw refusal;
+              }
             }
           },
         );
@@ -179,6 +203,8 @@ const validatePermissions = (propName: string, scope: MutationScope) =>
       billingBypassOrgIds,
       FEATURE_KEYS,
       isWithinLimit,
+      moderateText,
+      moderationRefusal,
       isOrganizationStatusTemplate,
       resolveDefaultStatusTemplateId,
       isVisibleTo,

@@ -24,6 +24,9 @@ const CONTENT_REFUSED_MESSAGE = contentCheckMessage(CONTENT_REFUSED, {
   kind: "text",
 });
 
+/** Longest a check may hold up the text it checks, in milliseconds */
+const CHECK_TIMEOUT_MS = 3000;
+
 interface ModerationResult {
   flagged: boolean;
 }
@@ -50,6 +53,7 @@ export const moderateText = async (text: string): Promise<ModerationResult> => {
         ...(SAY_LESS_API_KEY ? { "x-api-key": SAY_LESS_API_KEY } : {}),
       },
       body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
     if (!response.ok) {
       console.error(

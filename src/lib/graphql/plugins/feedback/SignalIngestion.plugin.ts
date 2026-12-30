@@ -32,6 +32,7 @@ import {
   isProjectVisible,
   memberOrganizationIds,
 } from "lib/graphql/plugins/authorization/projectVisibility";
+import { moderateText, moderationRefusal } from "lib/moderation";
 import { events } from "lib/providers";
 import { indexPost, isSearchEnabled } from "lib/search";
 import { context, lambda } from "postgraphile/grafast";
@@ -234,6 +235,8 @@ const SignalIngestionPlugin = makeExtendSchemaPlugin(() => ({
           indexPost,
           isSearchEnabled,
           lambda,
+          moderateText,
+          moderationRefusal,
           promoteSignalRecord,
           signals,
         ) =>
@@ -252,7 +255,10 @@ const SignalIngestionPlugin = makeExtendSchemaPlugin(() => ({
                 if (!observer) throw new GraphQLError("Unauthorized");
 
                 const [signal] = await db
-                  .select({ organizationId: signals.organizationId })
+                  .select({
+                    organizationId: signals.organizationId,
+                    rawContent: signals.rawContent,
+                  })
                   .from(signals)
                   .where(eq(signals.id, input.signalId));
 
@@ -267,6 +273,17 @@ const SignalIngestionPlugin = makeExtendSchemaPlugin(() => ({
                 if (!allowed) {
                   throw new GraphQLError("Insufficient permissions");
                 }
+
+                // Screen what the board will show, which is the original text
+                // wherever the admin did not replace it
+                const refusal = moderationRefusal(
+                  await moderateText(
+                    [input.title, input.description ?? signal.rawContent]
+                      .filter(Boolean)
+                      .join("\n\n"),
+                  ),
+                );
+                if (refusal) throw refusal;
 
                 const { post, merged } = await promoteSignalRecord(db, {
                   signalId: input.signalId,
@@ -322,6 +339,8 @@ const SignalIngestionPlugin = makeExtendSchemaPlugin(() => ({
           indexPost,
           isSearchEnabled,
           lambda,
+          moderateText,
+          moderationRefusal,
           promoteSignalRecord,
           signals,
         ],
