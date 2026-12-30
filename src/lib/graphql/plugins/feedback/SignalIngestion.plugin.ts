@@ -59,6 +59,10 @@ const SignalIngestionPlugin = makeExtendSchemaPlugin(() => ({
     input PromoteSignalToPostInput {
       signalId: UUID!
       title: String
+      """
+      Text for the post. Defaults to what the person wrote.
+      """
+      description: String
     }
 
     type PromoteSignalToPostPayload {
@@ -67,6 +71,10 @@ const SignalIngestionPlugin = makeExtendSchemaPlugin(() => ({
       description: String
       source: String
       projectId: UUID!
+      """
+      Whether the feedback joined an existing post instead of creating one.
+      """
+      merged: Boolean!
     }
 
     type SimilarPostStatus {
@@ -264,6 +272,7 @@ const SignalIngestionPlugin = makeExtendSchemaPlugin(() => ({
                   signalId: input.signalId,
                   userId: observer.id,
                   title: input.title,
+                  description: input.description,
                 });
 
                 // On merge the canonical post already exists (and was indexed +
@@ -299,7 +308,7 @@ const SignalIngestionPlugin = makeExtendSchemaPlugin(() => ({
                   }
                 }
 
-                return post;
+                return { ...post, merged };
               },
               false,
             );

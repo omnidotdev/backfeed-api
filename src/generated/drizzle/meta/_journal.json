@@ -232,6 +232,13 @@
       "when": 1798330762368,
       "tag": "0032_slimy_pixie",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798595083849,
+      "tag": "0033_nifty_reavers",
+      "breakpoints": true
     }
   ]
 }

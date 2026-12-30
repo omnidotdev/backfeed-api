@@ -51,6 +51,9 @@ export const projects = pgTable(
       .notNull()
       .unique()
       .default(sql`gen_random_uuid()::text`),
+    // Publishable key for the feedback widget and intake endpoint. It only lets
+    // its holder drop feedback into the private inbox. Null while intake is off
+    intakeKey: text("intake_key").unique(),
     createdAt: generateDefaultDate(),
     updatedAt: generateDefaultDate(),
   },

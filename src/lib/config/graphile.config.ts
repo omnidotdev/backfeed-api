@@ -30,6 +30,7 @@ import {
 import {
   ChangePostStatusPlugin,
   DeletePostStatusChangePlugin,
+  FeedbackIntakePlugin,
   NotificationPreferencePlugin,
   PostSignalProvenancePlugin,
   SignalIngestionPlugin,
@@ -111,6 +112,7 @@ const preset: GraphileConfig.Preset = {
     // Signal provenance plugin (records a signal per created post)
     PostSignalProvenancePlugin,
     // Signal ingestion + promotion mutations (the senses -> board bridge)
+    FeedbackIntakePlugin,
     SignalIngestionPlugin,
     // Status change with an optional note (note-carrying updatePost)
     ChangePostStatusPlugin,

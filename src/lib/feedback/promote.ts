@@ -25,6 +25,7 @@ import {
 
 import type { dbPool } from "lib/db/db";
 import type { SelectPost, SelectSignal } from "lib/db/schema";
+import type { SignalType } from "./signal";
 
 /** The application's drizzle database (pool- or client-backed). */
 type Db = typeof dbPool;
@@ -38,6 +39,7 @@ export const ingestSignal = async (
     rawContent: string;
     projectId?: string | null;
     userId?: string | null;
+    type?: SignalType | null;
     sourceMetadata?: unknown;
     embedding?: number[] | null;
   },
@@ -73,7 +75,13 @@ export const promoteSignalToPost = async (
     signalId,
     userId,
     title,
-  }: { signalId: string; userId: string; title?: string | null },
+    description,
+  }: {
+    signalId: string;
+    userId: string;
+    title?: string | null;
+    description?: string | null;
+  },
 ): Promise<PromotionResult> => {
   const [signal] = await db
     .select()
@@ -116,7 +124,7 @@ export const promoteSignalToPost = async (
           source: signal.source,
           userId: signal.userId,
         },
-        { userId: signal.userId ?? userId, title },
+        { userId: signal.userId ?? userId, title, description },
       ),
       sentiment: signal.sentiment,
       aiTags: signal.aiTags,
