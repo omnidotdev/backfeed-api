@@ -31,6 +31,7 @@ import { dbPool } from "lib/db/db";
 import entitlementsWebhook from "lib/entitlements/webhooks";
 import errorHandler from "lib/errors/errorHandler";
 import emailWebhook from "lib/feedback/email.webhook";
+import intakeRoutes from "lib/feedback/intake.route";
 import createGraphqlContext from "lib/graphql/createGraphqlContext";
 import {
   armorPlugin,
@@ -125,6 +126,8 @@ async function startServer(): Promise<void> {
     })
     .get("/health", () => ({ status: "ok", commit }))
     .use(createRateLimit())
+    // Answers any origin, so it goes ahead of the CORS plugin
+    .use(intakeRoutes)
     .use(
       cors({
         origin: CORS_ALLOWED_ORIGINS!.split(","),

@@ -237,10 +237,20 @@ const SmartTagPlugin = jsonPgSmartTags({
                 "-attribute:insert -attribute:update -filterBy -orderBy",
             },
           },
+          // Same terms as the inbound email key; written only by
+          // `rotateIntakeKey` / `removeIntakeKey` (FeedbackIntake.plugin)
+          intake_key: {
+            tags: {
+              behavior:
+                "-attribute:insert -attribute:update -filterBy -orderBy",
+            },
+          },
         },
         constraint: {
           // Drops the generated `projectByInboundEmailKey` lookup
           project_inbound_email_key_unique: { tags: { behavior: "-*" } },
+          // Drops the generated `projectByIntakeKey` lookup
+          project_intake_key_unique: { tags: { behavior: "-*" } },
         },
       },
     },

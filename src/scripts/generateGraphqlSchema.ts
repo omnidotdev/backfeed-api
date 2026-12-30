@@ -22,7 +22,7 @@ import {
 } from "lib/authz";
 import { projectTuples, projectWorkspaceTuple } from "lib/authz/projectTuples";
 import preset from "lib/config/graphile.config";
-import { signals, statusTemplates } from "lib/db/schema";
+import { projects, signals, statusTemplates } from "lib/db/schema";
 import { checkOrganizationLimit, isWithinLimit } from "lib/entitlements";
 import { changePostStatus, getPostRef } from "lib/feedback/changeStatus";
 import { findSimilarPosts } from "lib/feedback/dedupe";
@@ -31,6 +31,12 @@ import {
   resolveDefaultStatusTemplateId,
 } from "lib/feedback/defaultStatus";
 import { embeddingProvider } from "lib/feedback/embedding";
+import {
+  dismissSignal,
+  removeIntakeKey,
+  restoreSignal,
+  rotateIntakeKey,
+} from "lib/feedback/intake";
 import { ingestSignal, promoteSignalToPost } from "lib/feedback/promote";
 import { extractMentionUserIds } from "lib/feedback/references";
 import { markPostShipped } from "lib/feedback/shipped";
@@ -210,7 +216,7 @@ const generateGraphqlSchema = async () => {
         writeTuples,
       },
       "lib/authz/projectTuples": { projectTuples, projectWorkspaceTuple },
-      "lib/db/schema": { signals, statusTemplates },
+      "lib/db/schema": { projects, signals, statusTemplates },
       "lib/feedback/changeStatus": { changePostStatus, getPostRef },
       "lib/feedback/dedupe": { findSimilarPosts },
       "lib/feedback/defaultStatus": {
@@ -218,6 +224,12 @@ const generateGraphqlSchema = async () => {
         resolveDefaultStatusTemplateId,
       },
       "lib/feedback/embedding": { embeddingProvider },
+      "lib/feedback/intake": {
+        dismissSignal,
+        removeIntakeKey,
+        restoreSignal,
+        rotateIntakeKey,
+      },
       "lib/feedback/promote": { ingestSignal, promoteSignalToPost },
       "lib/feedback/references": { extractMentionUserIds },
       "lib/feedback/shipped": { markPostShipped },

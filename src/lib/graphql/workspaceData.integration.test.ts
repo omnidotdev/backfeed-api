@@ -71,6 +71,7 @@ describe.skipIf(!DATABASE_URL)(
 
     const ids: Record<string, string> = {};
     let inboundEmailKey: string;
+    const intakeKey = `bfk_${runId}`;
 
     const run = async (
       viewer: Viewer,
@@ -133,7 +134,12 @@ describe.skipIf(!DATABASE_URL)(
       const [publicProject, privateProject] = await db
         .insert(projects)
         .values([
-          { organizationId, name: "Public", slug: `public-${runId}` },
+          {
+            organizationId,
+            name: "Public",
+            slug: `public-${runId}`,
+            intakeKey,
+          },
           {
             organizationId,
             name: "Private",
@@ -325,6 +331,18 @@ describe.skipIf(!DATABASE_URL)(
             ? 1
             : 0,
       },
+      intakeKey: {
+        query: /* GraphQL */ `
+          query ($id: UUID!) {
+            project(rowId: $id) { intakeKey }
+          }
+        `,
+        variables: () => ({ id: ids.publicProject }),
+        found: (data) =>
+          (data.project as { intakeKey: string | null }).intakeKey === intakeKey
+            ? 1
+            : 0,
+      },
     };
 
     /** Lookups by data only the workspace holds; refused outright */
@@ -336,6 +354,24 @@ describe.skipIf(!DATABASE_URL)(
           }
         `,
         { key: inboundEmailKey },
+      ],
+      projectByIntakeKey: () => [
+        /* GraphQL */ `
+          query ($key: String!) {
+            projectByIntakeKey(intakeKey: $key) { rowId }
+          }
+        `,
+        { key: intakeKey },
+      ],
+      "projects filtered by intake key": () => [
+        /* GraphQL */ `
+          query ($key: String!) {
+            projects(filter: { intakeKey: { equalTo: $key } }) {
+              totalCount
+            }
+          }
+        `,
+        { key: intakeKey },
       ],
       "projects filtered by inbound email key": () => [
         /* GraphQL */ `
@@ -654,7 +690,7 @@ describe.skipIf(!DATABASE_URL)(
         return found(result.data ?? {});
       };
 
-      for (const name of ["signals", "inboundEmailKey"]) {
+      for (const name of ["signals", "inboundEmailKey", "intakeKey"]) {
         expect(await read(anonymousViewer, name)).toBe(0);
         expect(await read(outsiderViewer, name)).toBe(0);
         expect(await read(memberViewer, name)).toBeGreaterThan(0);

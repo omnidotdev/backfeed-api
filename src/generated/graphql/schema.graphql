@@ -474,6 +474,7 @@ type Project {
   inboundEmailKey: String
   showRoadmap: Boolean!
   showChangelog: Boolean!
+  intakeKey: String
 
   """Reads and enables pagination through a set of `Post`."""
   posts(
@@ -7997,6 +7998,9 @@ type ProjectDistinctCountAggregates {
 
   """Distinct count of showChangelog across the matching connection"""
   showChangelog: BigInt
+
+  """Distinct count of intakeKey across the matching connection"""
+  intakeKey: BigInt
 }
 
 type ProjectMinAggregates {
@@ -8804,58 +8808,6 @@ input StatusTemplateInput {
   showOnBoard: Boolean
 }
 
-"""The output of our create `Project` mutation."""
-type CreateProjectPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The `Project` that was created by this mutation."""
-  project: Project
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-
-  """An edge for our `Project`. May be used by Relay 1."""
-  projectEdge(
-    """The method to use when ordering `Project`."""
-    orderBy: [ProjectOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): ProjectEdge
-}
-
-"""All input for the create `Project` mutation."""
-input CreateProjectInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-
-  """The `Project` to be created by this mutation."""
-  project: ProjectInput!
-}
-
-"""An input for mutations affecting `Project`"""
-input ProjectInput {
-  rowId: UUID
-  name: String!
-  image: String
-  slug: String!
-  description: String
-  organizationId: UUID!
-  createdAt: Datetime
-  updatedAt: Datetime
-  nextPostNumber: Int
-  prefix: String
-  isPublic: Boolean
-  showRoadmap: Boolean
-  showChangelog: Boolean
-}
-
 """The output of our create `Post` mutation."""
 type CreatePostPayload {
   """
@@ -8906,6 +8858,58 @@ input PostInput {
   sentiment: String
   aiTags: JSON
   shippedAt: Datetime
+}
+
+"""The output of our create `Project` mutation."""
+type CreateProjectPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `Project` that was created by this mutation."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """An edge for our `Project`. May be used by Relay 1."""
+  projectEdge(
+    """The method to use when ordering `Project`."""
+    orderBy: [ProjectOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): ProjectEdge
+}
+
+"""All input for the create `Project` mutation."""
+input CreateProjectInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The `Project` to be created by this mutation."""
+  project: ProjectInput!
+}
+
+"""An input for mutations affecting `Project`"""
+input ProjectInput {
+  rowId: UUID
+  name: String!
+  image: String
+  slug: String!
+  description: String
+  organizationId: UUID!
+  createdAt: Datetime
+  updatedAt: Datetime
+  nextPostNumber: Int
+  prefix: String
+  isPublic: Boolean
+  showRoadmap: Boolean
+  showChangelog: Boolean
 }
 
 """The output of our update `Reaction` mutation."""
@@ -9350,6 +9354,59 @@ input StatusTemplatePatch {
   showOnBoard: Boolean
 }
 
+"""The output of our update `Post` mutation."""
+type UpdatePostPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `Post` that was updated by this mutation."""
+  post: Post
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """An edge for our `Post`. May be used by Relay 1."""
+  postEdge(
+    """The method to use when ordering `Post`."""
+    orderBy: [PostOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PostEdge
+}
+
+"""All input for the `updatePost` mutation."""
+input UpdatePostInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  rowId: UUID!
+
+  """
+  An object where the defined keys will be set on the `Post` being updated.
+  """
+  patch: PostPatch!
+}
+
+"""Represents an update to a `Post`. Fields that are set will be updated."""
+input PostPatch {
+  rowId: UUID
+  title: String
+  description: String
+  statusTemplateId: UUID
+  statusUpdatedAt: Datetime
+  createdAt: Datetime
+  updatedAt: Datetime
+  source: String
+  sentiment: String
+  aiTags: JSON
+  shippedAt: Datetime
+}
+
 """The output of our update `Project` mutation."""
 type UpdateProjectPayload {
   """
@@ -9405,59 +9462,6 @@ input ProjectPatch {
   isPublic: Boolean
   showRoadmap: Boolean
   showChangelog: Boolean
-}
-
-"""The output of our update `Post` mutation."""
-type UpdatePostPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The `Post` that was updated by this mutation."""
-  post: Post
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-
-  """An edge for our `Post`. May be used by Relay 1."""
-  postEdge(
-    """The method to use when ordering `Post`."""
-    orderBy: [PostOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): PostEdge
-}
-
-"""All input for the `updatePost` mutation."""
-input UpdatePostInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  rowId: UUID!
-
-  """
-  An object where the defined keys will be set on the `Post` being updated.
-  """
-  patch: PostPatch!
-}
-
-"""Represents an update to a `Post`. Fields that are set will be updated."""
-input PostPatch {
-  rowId: UUID
-  title: String
-  description: String
-  statusTemplateId: UUID
-  statusUpdatedAt: Datetime
-  createdAt: Datetime
-  updatedAt: Datetime
-  source: String
-  sentiment: String
-  aiTags: JSON
-  shippedAt: Datetime
 }
 
 """The output of our delete `PostTag` mutation."""
@@ -9790,39 +9794,6 @@ input DeleteStatusTemplateInput {
   rowId: UUID!
 }
 
-"""The output of our delete `Project` mutation."""
-type DeleteProjectPayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The `Project` that was deleted by this mutation."""
-  project: Project
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-
-  """An edge for our `Project`. May be used by Relay 1."""
-  projectEdge(
-    """The method to use when ordering `Project`."""
-    orderBy: [ProjectOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): ProjectEdge
-}
-
-"""All input for the `deleteProject` mutation."""
-input DeleteProjectInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  rowId: UUID!
-}
-
 """The output of our delete `Post` mutation."""
 type DeletePostPayload {
   """
@@ -9848,6 +9819,39 @@ type DeletePostPayload {
 
 """All input for the `deletePost` mutation."""
 input DeletePostInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  rowId: UUID!
+}
+
+"""The output of our delete `Project` mutation."""
+type DeleteProjectPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The `Project` that was deleted by this mutation."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """An edge for our `Project`. May be used by Relay 1."""
+  projectEdge(
+    """The method to use when ordering `Project`."""
+    orderBy: [ProjectOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): ProjectEdge
+}
+
+"""All input for the `deleteProject` mutation."""
+input DeleteProjectInput {
   """
   An arbitrary string value with no semantic meaning. Will be included in the
   payload verbatim. May be used to track mutations by the client.
@@ -9885,6 +9889,9 @@ type IngestSignalPayload {
 input PromoteSignalToPostInput {
   signalId: UUID!
   title: String
+
+  """Text for the post. Defaults to what the person wrote."""
+  description: String
 }
 
 type PromoteSignalToPostPayload {
@@ -9893,6 +9900,9 @@ type PromoteSignalToPostPayload {
   description: String
   source: String
   projectId: UUID!
+
+  """Whether the feedback joined an existing post instead of creating one."""
+  merged: Boolean!
 }
 
 type SimilarPostStatus {
@@ -10066,17 +10076,17 @@ type Query implements Node {
   """Get a single `Signal`."""
   signal(rowId: UUID!): Signal
 
-  """Get a single `Project`."""
-  project(rowId: UUID!): Project
-
-  """Get a single `Project`."""
-  projectBySlugAndOrganizationId(slug: String!, organizationId: UUID!): Project
-
   """Get a single `Post`."""
   post(rowId: UUID!): Post
 
   """Get a single `Post`."""
   postByProjectIdAndNumber(projectId: UUID!, number: Int!): Post
+
+  """Get a single `Project`."""
+  project(rowId: UUID!): Project
+
+  """Get a single `Project`."""
+  projectBySlugAndOrganizationId(slug: String!, organizationId: UUID!): Project
 
   """Reads and enables pagination through a set of `PostTag`."""
   postTags(
@@ -10554,40 +10564,6 @@ type Query implements Node {
     orderBy: [SignalOrderBy!] = [PRIMARY_KEY_ASC]
   ): SignalConnection
 
-  """Reads and enables pagination through a set of `Project`."""
-  projects(
-    """Only read the first `n` values of the set."""
-    first: Int
-
-    """Only read the last `n` values of the set."""
-    last: Int
-
-    """
-    Skip the first `n` values from our `after` cursor, an alternative to cursor
-    based pagination. May not be used with `last`.
-    """
-    offset: Int
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: ProjectCondition
-
-    """
-    A filter to be used in determining which values should be returned by the collection.
-    """
-    filter: ProjectFilter
-
-    """The method to use when ordering `Project`."""
-    orderBy: [ProjectOrderBy!] = [PRIMARY_KEY_ASC]
-  ): ProjectConnection
-
   """Reads and enables pagination through a set of `Post`."""
   posts(
     """Only read the first `n` values of the set."""
@@ -10621,6 +10597,40 @@ type Query implements Node {
     """The method to use when ordering `Post`."""
     orderBy: [PostOrderBy!] = [PRIMARY_KEY_ASC]
   ): PostConnection
+
+  """Reads and enables pagination through a set of `Project`."""
+  projects(
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: ProjectCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: ProjectFilter
+
+    """The method to use when ordering `Project`."""
+    orderBy: [ProjectOrderBy!] = [PRIMARY_KEY_ASC]
+  ): ProjectConnection
 
   """
   Returns the currently authenticated user (observer).
@@ -10727,14 +10737,6 @@ type Mutation {
     input: CreateStatusTemplateInput!
   ): CreateStatusTemplatePayload
 
-  """Creates a single `Project`."""
-  createProject(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: CreateProjectInput!
-  ): CreateProjectPayload
-
   """Creates a single `Post`."""
   createPost(
     """
@@ -10742,6 +10744,14 @@ type Mutation {
     """
     input: CreatePostInput!
   ): CreatePostPayload
+
+  """Creates a single `Project`."""
+  createProject(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateProjectInput!
+  ): CreateProjectPayload
 
   """Updates a single `Reaction` using a unique key and a patch."""
   updateReaction(
@@ -10815,14 +10825,6 @@ type Mutation {
     input: UpdateStatusTemplateInput!
   ): UpdateStatusTemplatePayload
 
-  """Updates a single `Project` using a unique key and a patch."""
-  updateProject(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: UpdateProjectInput!
-  ): UpdateProjectPayload
-
   """Updates a single `Post` using a unique key and a patch."""
   updatePost(
     """
@@ -10830,6 +10832,14 @@ type Mutation {
     """
     input: UpdatePostInput!
   ): UpdatePostPayload
+
+  """Updates a single `Project` using a unique key and a patch."""
+  updateProject(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateProjectInput!
+  ): UpdateProjectPayload
 
   """Deletes a single `PostTag` using a unique key."""
   deletePostTag(
@@ -10911,6 +10921,14 @@ type Mutation {
     input: DeleteStatusTemplateInput!
   ): DeleteStatusTemplatePayload
 
+  """Deletes a single `Post` using a unique key."""
+  deletePost(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeletePostInput!
+  ): DeletePostPayload
+
   """Deletes a single `Project` using a unique key."""
   deleteProject(
     """
@@ -10919,13 +10937,24 @@ type Mutation {
     input: DeleteProjectInput!
   ): DeleteProjectPayload
 
-  """Deletes a single `Post` using a unique key."""
-  deletePost(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: DeletePostInput!
-  ): DeletePostPayload
+  """
+  Turn on feedback intake for a project, or replace its key. Returns the new
+  key; the old one stops working.
+  """
+  rotateIntakeKey(projectId: UUID!): String!
+
+  """Turn off feedback intake for a project."""
+  removeIntakeKey(projectId: UUID!): Boolean!
+
+  """
+  Take pending feedback out of the inbox. False when it is no longer pending.
+  """
+  dismissSignal(signalId: UUID!): Boolean!
+
+  """
+  Put dismissed feedback back in the inbox. False when it is not dismissed.
+  """
+  restoreSignal(signalId: UUID!): Boolean!
   ingestSignal(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.

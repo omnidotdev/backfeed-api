@@ -13,27 +13,35 @@ import type {
   PgSelectStep,
 } from "postgraphile/@dataplan/pg";
 
-/** A project's inbound email key, for members of its workspace only */
-const inboundEmailKeyPlan = EXPORTABLE(
-  (context, lambda, valueForWorkspace) => ($project: PgSelectSingleStep) =>
-    lambda(
-      [
-        $project.get("organization_id"),
-        $project.get("inbound_email_key"),
-        context().get("observer"),
-        context().get("organizations"),
-      ],
-      ([organizationId, key, observer, organizations]) =>
-        valueForWorkspace(
-          organizationId,
-          key,
-          observer,
-          organizations as OrganizationClaim[] | null,
+/** A project's key column, for members of its workspace only */
+const workspaceKeyPlan = (column: string) =>
+  EXPORTABLE(
+    (column, context, lambda, valueForWorkspace) =>
+      ($project: PgSelectSingleStep) =>
+        lambda(
+          [
+            $project.get("organization_id"),
+            $project.get(column),
+            context().get("observer"),
+            context().get("organizations"),
+          ],
+          ([organizationId, key, observer, organizations]) =>
+            valueForWorkspace(
+              organizationId,
+              key,
+              observer,
+              organizations as OrganizationClaim[] | null,
+            ),
+          true,
         ),
-      true,
-    ),
-  [context, lambda, valueForWorkspace],
-);
+    [column, context, lambda, valueForWorkspace],
+  );
+
+/** Project fields only the workspace reads, by their column */
+const WORKSPACE_KEY_COLUMNS: Record<string, string> = {
+  inboundEmailKey: "inbound_email_key",
+  intakeKey: "intake_key",
+};
 
 /**
  * Keep each workspace's data to the workspace.
@@ -45,8 +53,8 @@ const inboundEmailKeyPlan = EXPORTABLE(
  * - Signals (raw feedback, such as an inbound email's body and sender) and
  *   the clusters built from them are readable only by the workspace, on public
  *   projects too
- * - A project's inbound email key is null for anyone outside the workspace:
- *   whoever holds it can send email into the project's signal inbox
+ * - A project's inbound email and intake keys are null for anyone outside the
+ *   workspace: whoever holds one can send into the project's signal inbox
  *
  * Each of those tables gets a `selectAuth` that adds its check to every select
  * Postgraphile builds for it, so root lists, connections, single-row lookups,
@@ -80,9 +88,12 @@ const ProjectVisibilityPlugin: GraphileConfig.Plugin = {
   schema: {
     hooks: {
       GraphQLObjectType_fields_field(field, build, hookContext) {
+        const { fieldName } = hookContext.scope;
+
         if (
           hookContext.Self.name !== "Project" ||
-          hookContext.scope.fieldName !== "inboundEmailKey"
+          !fieldName ||
+          !Object.hasOwn(WORKSPACE_KEY_COLUMNS, fieldName)
         ) {
           return field;
         }
@@ -90,7 +101,7 @@ const ProjectVisibilityPlugin: GraphileConfig.Plugin = {
         return {
           ...field,
           type: build.graphql.getNullableType(field.type),
-          plan: inboundEmailKeyPlan,
+          plan: workspaceKeyPlan(WORKSPACE_KEY_COLUMNS[fieldName]),
         };
       },
     },

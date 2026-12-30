@@ -6,12 +6,13 @@ import { ConnectionStep, EdgeStep, ExecutableStep, Modifier, ObjectStep, __Value
 import { GraphQLError, Kind } from "graphql";
 import { checkPermission, deleteTuples, isAuthzEnabled, isOrganizationAdmin, writeTuples } from "lib/authz";
 import { projectTuples, projectWorkspaceTuple } from "lib/authz/projectTuples";
-import { signals, statusTemplates } from "lib/db/schema";
+import { projects, signals, statusTemplates } from "lib/db/schema";
 import { isWithinLimit } from "lib/entitlements";
 import { changePostStatus, getPostRef } from "lib/feedback/changeStatus";
 import { findSimilarPosts } from "lib/feedback/dedupe";
 import { isOrganizationStatusTemplate, resolveDefaultStatusTemplateId } from "lib/feedback/defaultStatus";
 import { embeddingProvider } from "lib/feedback/embedding";
+import { dismissSignal, removeIntakeKey, restoreSignal, rotateIntakeKey } from "lib/feedback/intake";
 import { ingestSignal, promoteSignalToPost } from "lib/feedback/promote";
 import { extractMentionUserIds } from "lib/feedback/references";
 import { markPostShipped } from "lib/feedback/shipped";
@@ -111,7 +112,7 @@ const deletedIdentityCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17542",
+    oid: "17546",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -175,7 +176,7 @@ const spec_postTag = {
     }
   },
   extensions: {
-    oid: "17324",
+    oid: "17328",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -257,7 +258,7 @@ const spec_postStatusChange = {
     }
   },
   extensions: {
-    oid: "17412",
+    oid: "17416",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -346,7 +347,7 @@ const spec_reaction = {
     }
   },
   extensions: {
-    oid: "17374",
+    oid: "17378",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -429,7 +430,7 @@ const spec_tag = {
     }
   },
   extensions: {
-    oid: "17337",
+    oid: "17341",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -525,7 +526,7 @@ const spec_comment = {
     }
   },
   extensions: {
-    oid: "16833",
+    oid: "16837",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -598,7 +599,7 @@ const notificationPreferenceCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17440",
+    oid: "17444",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -713,7 +714,7 @@ const spec_user = {
     }
   },
   extensions: {
-    oid: "16965",
+    oid: "16969",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -825,7 +826,7 @@ const spec_projectStatusConfig = {
     }
   },
   extensions: {
-    oid: "16929",
+    oid: "16933",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -919,7 +920,7 @@ const spec_projectLink = {
     }
   },
   extensions: {
-    oid: "17146",
+    oid: "17150",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1034,7 +1035,7 @@ const notificationCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17506",
+    oid: "17510",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1157,7 +1158,7 @@ const spec_postReference = {
     }
   },
   extensions: {
-    oid: "17477",
+    oid: "17481",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1264,7 +1265,7 @@ const wardenSyncQueueCodec = recordCodec({
     }
   },
   extensions: {
-    oid: "17180",
+    oid: "17184",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1285,7 +1286,7 @@ const voteTypeCodec = enumCodec({
   values: ["up", "down"],
   description: undefined,
   extensions: {
-    oid: "16816",
+    oid: "16820",
     pg: {
       serviceName: "main",
       schemaName: "public",
@@ -1378,7 +1379,7 @@ const spec_vote = {
     }
   },
   extensions: {
-    oid: "16986",
+    oid: "16990",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1490,7 +1491,7 @@ const spec_signalCluster = {
     }
   },
   extensions: {
-    oid: "17271",
+    oid: "17275",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1637,7 +1638,7 @@ const spec_attachment = {
     }
   },
   extensions: {
-    oid: "17241",
+    oid: "17245",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1776,7 +1777,7 @@ const spec_statusTemplate = {
     }
   },
   extensions: {
-    oid: "16946",
+    oid: "16950",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -1950,7 +1951,7 @@ const spec_signal = {
     }
   },
   extensions: {
-    oid: "17200",
+    oid: "17204",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2147,7 +2148,7 @@ const spec_post = {
     }
   },
   extensions: {
-    oid: "16879",
+    oid: "16883",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2310,10 +2311,21 @@ const spec_project = {
         canInsert: true,
         canUpdate: true
       }
+    },
+    intake_key: {
+      codec: TYPES.text,
+      extensions: {
+        tags: {
+          behavior: "-attribute:insert -attribute:update -filterBy -orderBy"
+        },
+        canSelect: true,
+        canInsert: true,
+        canUpdate: true
+      }
     }
   },
   extensions: {
-    oid: "16896",
+    oid: "16900",
     isTableLike: true,
     pg: {
       serviceName: "main",
@@ -2834,11 +2846,53 @@ const signal_resourceOptionsConfig = {
     return applyProjectVisibility($select, "signal");
   }
 };
+const postUniques = [{
+  attributes: ["id"],
+  isPrimary: true
+}, {
+  attributes: ["project_id", "number"],
+  extensions: {
+    tags: {
+      __proto__: null,
+      behavior: ["-update", "-delete"]
+    }
+  }
+}];
+const post_resourceOptionsConfig = {
+  executor: executor,
+  name: "post",
+  identifier: "main.public.post",
+  from: postIdentifier,
+  codec: postCodec,
+  extensions: {
+    pg: {
+      serviceName: "main",
+      schemaName: "public",
+      name: "post"
+    },
+    canSelect: true,
+    canInsert: true,
+    canUpdate: true,
+    canDelete: true
+  },
+  uniques: postUniques,
+  selectAuth($select) {
+    return applyProjectVisibility($select, "post");
+  }
+};
 const projectUniques = [{
   attributes: ["id"],
   isPrimary: true
 }, {
   attributes: ["inbound_email_key"],
+  extensions: {
+    tags: {
+      __proto__: null,
+      behavior: "-*"
+    }
+  }
+}, {
+  attributes: ["intake_key"],
   extensions: {
     tags: {
       __proto__: null,
@@ -2874,40 +2928,6 @@ const project_resourceOptionsConfig = {
   uniques: projectUniques,
   selectAuth($select) {
     return applyProjectVisibility($select, "project");
-  }
-};
-const postUniques = [{
-  attributes: ["id"],
-  isPrimary: true
-}, {
-  attributes: ["project_id", "number"],
-  extensions: {
-    tags: {
-      __proto__: null,
-      behavior: ["-update", "-delete"]
-    }
-  }
-}];
-const post_resourceOptionsConfig = {
-  executor: executor,
-  name: "post",
-  identifier: "main.public.post",
-  from: postIdentifier,
-  codec: postCodec,
-  extensions: {
-    pg: {
-      serviceName: "main",
-      schemaName: "public",
-      name: "post"
-    },
-    canSelect: true,
-    canInsert: true,
-    canUpdate: true,
-    canDelete: true
-  },
-  uniques: postUniques,
-  selectAuth($select) {
-    return applyProjectVisibility($select, "post");
   }
 };
 const registryConfig = {
@@ -3015,8 +3035,8 @@ const registryConfig = {
     attachment: attachment_resourceOptionsConfig,
     status_template: status_template_resourceOptionsConfig,
     signal: signal_resourceOptionsConfig,
-    project: project_resourceOptionsConfig,
-    post: post_resourceOptionsConfig
+    post: post_resourceOptionsConfig,
+    project: project_resourceOptionsConfig
   },
   pgRelations: {
     __proto__: null,
@@ -5140,6 +5160,22 @@ function StatusTemplateInput_keywordRoleApply(obj, val, info) {
 function StatusTemplateInput_showOnBoardApply(obj, val, info) {
   obj.set("show_on_board", bakedInputRuntime(info.schema, info.field.type, val));
 }
+const CreatePostPayload_postEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(otherSource_postPgResource, postUniques[0].attributes, $mutation, fieldArgs);
+function PostInput_statusUpdatedAtApply(obj, val, info) {
+  obj.set("status_updated_at", bakedInputRuntime(info.schema, info.field.type, val));
+}
+function PostInput_sourceApply(obj, val, info) {
+  obj.set("source", bakedInputRuntime(info.schema, info.field.type, val));
+}
+function PostInput_sentimentApply(obj, val, info) {
+  obj.set("sentiment", bakedInputRuntime(info.schema, info.field.type, val));
+}
+function PostInput_aiTagsApply(obj, val, info) {
+  obj.set("ai_tags", bakedInputRuntime(info.schema, info.field.type, val));
+}
+function PostInput_shippedAtApply(obj, val, info) {
+  obj.set("shipped_at", bakedInputRuntime(info.schema, info.field.type, val));
+}
 const CreateProjectPayload_projectEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(otherSource_projectPgResource, projectUniques[0].attributes, $mutation, fieldArgs);
 function ProjectInput_imageApply(obj, val, info) {
   obj.set("image", bakedInputRuntime(info.schema, info.field.type, val));
@@ -5161,22 +5197,6 @@ function ProjectInput_showRoadmapApply(obj, val, info) {
 }
 function ProjectInput_showChangelogApply(obj, val, info) {
   obj.set("show_changelog", bakedInputRuntime(info.schema, info.field.type, val));
-}
-const CreatePostPayload_postEdgePlan = ($mutation, fieldArgs) => pgMutationPayloadEdge(otherSource_postPgResource, postUniques[0].attributes, $mutation, fieldArgs);
-function PostInput_statusUpdatedAtApply(obj, val, info) {
-  obj.set("status_updated_at", bakedInputRuntime(info.schema, info.field.type, val));
-}
-function PostInput_sourceApply(obj, val, info) {
-  obj.set("source", bakedInputRuntime(info.schema, info.field.type, val));
-}
-function PostInput_sentimentApply(obj, val, info) {
-  obj.set("sentiment", bakedInputRuntime(info.schema, info.field.type, val));
-}
-function PostInput_aiTagsApply(obj, val, info) {
-  obj.set("ai_tags", bakedInputRuntime(info.schema, info.field.type, val));
-}
-function PostInput_shippedAtApply(obj, val, info) {
-  obj.set("shipped_at", bakedInputRuntime(info.schema, info.field.type, val));
 }
 const nodeIdCodecs = {
   __proto__: null,
@@ -6013,241 +6033,14 @@ const planWrapper18 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
-function oldPlan23(_, args) {
-  const $insert = pgInsertSingle(otherSource_projectPgResource);
-  args.apply($insert);
-  return object({
-    result: $insert
-  });
-}
-const planWrapper19 = (plan, _, fieldArgs) => {
-  const $input = fieldArgs.getRaw(["input", "project"]),
-    $patch = constant(null),
-    $observer = context().get("observer"),
-    $db = context().get("db");
-  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
-    if (!observer) throw Error("Unauthorized");
-    let organizationId;
-    organizationId = input.organizationId;
-    if (!(await checkPermission(observer.identityProviderId, "organization", organizationId, "admin"))) throw Error("Insufficient permissions");
-    {
-      const projectCount = await db.query.projects.findMany({
-        where(table, {
-          eq
-        }) {
-          return eq(table.organizationId, organizationId);
-        }
-      });
-      if (!(await isWithinLimit({
-        organizationId
-      }, FEATURE_KEYS.MAX_PROJECTS, projectCount.length, billingBypassOrgIds))) throw Error("Maximum number of projects reached.");
-    }
-  });
-  return plan();
-};
-function oldPlan22(...planParams) {
-  const smartPlan = (...overrideParams) => {
-      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan23.apply(this, args);
-      if (!($prev instanceof ExecutableStep)) {
-        console.error(`Wrapped a plan function at Mutation.createProject, but that function did not return a step!
-${String(oldPlan23)}`);
-        throw Error("Wrapped a plan function, but that function did not return a step!");
-      }
-      args[1].autoApply($prev);
-      return $prev;
-    },
-    [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper19(smartPlan, $source, fieldArgs, info);
-  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
-  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
-  return $newPlan;
-}
-const planWrapper20 = (plan, _, fieldArgs) => {
-  const $result = plan(),
-    $input = fieldArgs.getRaw(["input", "project"]),
-    $projectId = $result.get("result").get("id");
-  sideEffect([$projectId, $input], async ([projectId, input]) => {
-    if (!projectId) return;
-    if (!isAuthzEnabled()) return;
-    const {
-      organizationId
-    } = input;
-    await writeTuples(projectTuples(projectId, organizationId));
-  });
-  return $result;
-};
-function oldPlan21(...planParams) {
-  const smartPlan = (...overrideParams) => {
-      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan22.apply(this, args);
-      if (!($prev instanceof ExecutableStep)) {
-        console.error(`Wrapped a plan function at Mutation.createProject, but that function did not return a step!
-${String(oldPlan22)}`);
-        throw Error("Wrapped a plan function, but that function did not return a step!");
-      }
-      args[1].autoApply($prev);
-      return $prev;
-    },
-    [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper20(smartPlan, $source, fieldArgs, info);
-  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
-  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
-  return $newPlan;
-}
-const planWrapper21 = (plan, _, fieldArgs) => {
-  const $result = plan(),
-    $input = fieldArgs.getRaw(["input", "project"]),
-    $observer = context().get("observer");
-  sideEffect([$result, $input, $observer], async ([result, input, observer]) => {
-    if (!result) return;
-    const {
-        organizationId,
-        name
-      } = input,
-      projectId = result?.id;
-    if (!projectId) return;
-    try {
-      await events.emit({
-        type: "backfeed.project.created",
-        data: {
-          projectId,
-          organizationId,
-          ...eventMeta(observer, "project", name)
-        },
-        organizationId,
-        subject: projectId
-      });
-    } catch (error) {
-      console.error("[Events] Failed to emit project.created:", error);
-    }
-  });
-  return $result;
-};
-function oldPlan20(...planParams) {
-  const smartPlan = (...overrideParams) => {
-      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan21.apply(this, args);
-      if (!($prev instanceof ExecutableStep)) {
-        console.error(`Wrapped a plan function at Mutation.createProject, but that function did not return a step!
-${String(oldPlan21)}`);
-        throw Error("Wrapped a plan function, but that function did not return a step!");
-      }
-      args[1].autoApply($prev);
-      return $prev;
-    },
-    [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper21(smartPlan, $source, fieldArgs, info);
-  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
-  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
-  return $newPlan;
-}
-const DEFAULT_STATUS_TEMPLATES = [{
-  name: "open",
-  displayName: "Open",
-  color: "#3b82f6",
-  description: "New and awaiting review",
-  sortOrder: 0
-}, {
-  name: "under_review",
-  displayName: "Under Review",
-  color: "#f59e0b",
-  description: "Being evaluated by the team",
-  sortOrder: 1
-}, {
-  name: "planned",
-  displayName: "Planned",
-  color: "#8b5cf6",
-  description: "Scheduled for implementation",
-  sortOrder: 2
-}, {
-  name: "in_progress",
-  displayName: "In Progress",
-  color: "#10b981",
-  description: "Currently being worked on",
-  sortOrder: 3
-}, {
-  name: "completed",
-  displayName: "Completed",
-  color: "#22c55e",
-  description: "Done",
-  sortOrder: 4
-}, {
-  name: "closed",
-  displayName: "Closed",
-  color: "#6b7280",
-  description: "Will not be implemented",
-  sortOrder: 5
-}];
-const planWrapper22 = (plan, _, fieldArgs) => {
-  const $result = plan(),
-    $input = fieldArgs.getRaw(["input", "project"]),
-    $db = context().get("db");
-  sideEffect([$result, $input, $db], async ([result, input, db]) => {
-    if (!result) return;
-    const {
-      organizationId
-    } = input;
-    if (!organizationId) {
-      console.error("[Default Status Templates] Organization ID not found in input");
-      return;
-    }
-    try {
-      const values = DEFAULT_STATUS_TEMPLATES.map(template => ({
-        ...template,
-        organizationId
-      }));
-      await db.insert(statusTemplates).values(values).onConflictDoNothing({
-        target: [statusTemplates.organizationId, statusTemplates.name]
-      });
-    } catch (error) {
-      console.error("[Default Status Templates] Failed to seed templates:", error);
-    }
-  });
-  return $result;
-};
-function oldPlan19(...planParams) {
-  const smartPlan = (...overrideParams) => {
-      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan20.apply(this, args);
-      if (!($prev instanceof ExecutableStep)) {
-        console.error(`Wrapped a plan function at Mutation.createProject, but that function did not return a step!
-${String(oldPlan20)}`);
-        throw Error("Wrapped a plan function, but that function did not return a step!");
-      }
-      args[1].autoApply($prev);
-      return $prev;
-    },
-    [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper22(smartPlan, $source, fieldArgs, info);
-  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
-  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
-  return $newPlan;
-}
-const planWrapper23 = (plan, $record) => {
-  if (!false) return plan();
-  const $db = context().get("db");
-  sideEffect([$record, $db], async ([record, db]) => {
-    if (!record?.id) return;
-    const project = await db.query.projects.findFirst({
-      where(table, {
-        eq
-      }) {
-        return eq(table.id, record.id);
-      }
-    });
-    if (project) await indexProject(project);
-  });
-  return plan();
-};
-function oldPlan29(_, args) {
+function oldPlan24(_, args) {
   const $insert = pgInsertSingle(otherSource_postPgResource);
   args.apply($insert);
   return object({
     result: $insert
   });
 }
-const planWrapper24 = (plan, _, fieldArgs) => {
+const planWrapper19 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "post"]),
     $patch = $input,
     $observer = context().get("observer"),
@@ -6297,25 +6090,25 @@ const planWrapper24 = (plan, _, fieldArgs) => {
   });
   return plan();
 };
-function oldPlan28(...planParams) {
+function oldPlan23(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan29.apply(this, args);
+        $prev = oldPlan24.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.createPost, but that function did not return a step!
-${String(oldPlan29)}`);
+${String(oldPlan24)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
       return $prev;
     },
     [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper24(smartPlan, $source, fieldArgs, info);
+    $newPlan = planWrapper19(smartPlan, $source, fieldArgs, info);
   if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
   if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
   return $newPlan;
 }
-const planWrapper25 = (plan, _, fieldArgs) => {
+const planWrapper20 = (plan, _, fieldArgs) => {
   const $result = plan(),
     $input = fieldArgs.getRaw(["input", "post"]),
     $db = context().get("db"),
@@ -6357,25 +6150,25 @@ const planWrapper25 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
-function oldPlan27(...planParams) {
+function oldPlan22(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan28.apply(this, args);
+        $prev = oldPlan23.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.createPost, but that function did not return a step!
-${String(oldPlan28)}`);
+${String(oldPlan23)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
       return $prev;
     },
     [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper25(smartPlan, $source, fieldArgs, info);
+    $newPlan = planWrapper20(smartPlan, $source, fieldArgs, info);
   if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
   if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
   return $newPlan;
 }
-const planWrapper26 = (plan, _, fieldArgs) => {
+const planWrapper21 = (plan, _, fieldArgs) => {
   const $result = plan(),
     $input = fieldArgs.getRaw(["input", "post"]),
     $db = context().get("db"),
@@ -6438,25 +6231,25 @@ const planWrapper26 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
-function oldPlan26(...planParams) {
+function oldPlan21(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan27.apply(this, args);
+        $prev = oldPlan22.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.createPost, but that function did not return a step!
-${String(oldPlan27)}`);
+${String(oldPlan22)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
       return $prev;
     },
     [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper26(smartPlan, $source, fieldArgs, info);
+    $newPlan = planWrapper21(smartPlan, $source, fieldArgs, info);
   if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
   if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
   return $newPlan;
 }
-const planWrapper27 = (plan, _, fieldArgs) => {
+const planWrapper22 = (plan, _, fieldArgs) => {
   const $result = plan(),
     $input = fieldArgs.getRaw(["input", "post"]),
     $db = context().get("db");
@@ -6496,25 +6289,25 @@ const planWrapper27 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
-function oldPlan25(...planParams) {
+function oldPlan20(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan26.apply(this, args);
+        $prev = oldPlan21.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.createPost, but that function did not return a step!
-${String(oldPlan26)}`);
+${String(oldPlan21)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
       return $prev;
     },
     [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper27(smartPlan, $source, fieldArgs, info);
+    $newPlan = planWrapper22(smartPlan, $source, fieldArgs, info);
   if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
   if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
   return $newPlan;
 }
-const planWrapper28 = (plan, _, fieldArgs) => {
+const planWrapper23 = (plan, _, fieldArgs) => {
   const $result = plan(),
     $input = fieldArgs.getRaw(["input", "post"]),
     $db = context().get("db");
@@ -6538,13 +6331,243 @@ const planWrapper28 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
-function oldPlan24(...planParams) {
+function oldPlan19(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan25.apply(this, args);
+        $prev = oldPlan20.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.createPost, but that function did not return a step!
-${String(oldPlan25)}`);
+${String(oldPlan20)}`);
+        throw Error("Wrapped a plan function, but that function did not return a step!");
+      }
+      args[1].autoApply($prev);
+      return $prev;
+    },
+    [$source, fieldArgs, info] = planParams,
+    $newPlan = planWrapper23(smartPlan, $source, fieldArgs, info);
+  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
+  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
+  return $newPlan;
+}
+const planWrapper24 = (plan, $record) => {
+  if (!false) return plan();
+  const $db = context().get("db");
+  sideEffect([$record, $db], async ([record, db]) => {
+    if (!record?.id) return;
+    const post = await db.query.posts.findFirst({
+      where(table, {
+        eq
+      }) {
+        return eq(table.id, record.id);
+      },
+      with: {
+        project: !0
+      }
+    });
+    if (post?.project) await indexPost(post, post.project.organizationId);
+  });
+  return plan();
+};
+function oldPlan29(_, args) {
+  const $insert = pgInsertSingle(otherSource_projectPgResource);
+  args.apply($insert);
+  return object({
+    result: $insert
+  });
+}
+const planWrapper25 = (plan, _, fieldArgs) => {
+  const $input = fieldArgs.getRaw(["input", "project"]),
+    $patch = constant(null),
+    $observer = context().get("observer"),
+    $db = context().get("db");
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
+    if (!observer) throw Error("Unauthorized");
+    let organizationId;
+    organizationId = input.organizationId;
+    if (!(await checkPermission(observer.identityProviderId, "organization", organizationId, "admin"))) throw Error("Insufficient permissions");
+    {
+      const projectCount = await db.query.projects.findMany({
+        where(table, {
+          eq
+        }) {
+          return eq(table.organizationId, organizationId);
+        }
+      });
+      if (!(await isWithinLimit({
+        organizationId
+      }, FEATURE_KEYS.MAX_PROJECTS, projectCount.length, billingBypassOrgIds))) throw Error("Maximum number of projects reached.");
+    }
+  });
+  return plan();
+};
+function oldPlan28(...planParams) {
+  const smartPlan = (...overrideParams) => {
+      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
+        $prev = oldPlan29.apply(this, args);
+      if (!($prev instanceof ExecutableStep)) {
+        console.error(`Wrapped a plan function at Mutation.createProject, but that function did not return a step!
+${String(oldPlan29)}`);
+        throw Error("Wrapped a plan function, but that function did not return a step!");
+      }
+      args[1].autoApply($prev);
+      return $prev;
+    },
+    [$source, fieldArgs, info] = planParams,
+    $newPlan = planWrapper25(smartPlan, $source, fieldArgs, info);
+  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
+  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
+  return $newPlan;
+}
+const planWrapper26 = (plan, _, fieldArgs) => {
+  const $result = plan(),
+    $input = fieldArgs.getRaw(["input", "project"]),
+    $projectId = $result.get("result").get("id");
+  sideEffect([$projectId, $input], async ([projectId, input]) => {
+    if (!projectId) return;
+    if (!isAuthzEnabled()) return;
+    const {
+      organizationId
+    } = input;
+    await writeTuples(projectTuples(projectId, organizationId));
+  });
+  return $result;
+};
+function oldPlan27(...planParams) {
+  const smartPlan = (...overrideParams) => {
+      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
+        $prev = oldPlan28.apply(this, args);
+      if (!($prev instanceof ExecutableStep)) {
+        console.error(`Wrapped a plan function at Mutation.createProject, but that function did not return a step!
+${String(oldPlan28)}`);
+        throw Error("Wrapped a plan function, but that function did not return a step!");
+      }
+      args[1].autoApply($prev);
+      return $prev;
+    },
+    [$source, fieldArgs, info] = planParams,
+    $newPlan = planWrapper26(smartPlan, $source, fieldArgs, info);
+  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
+  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
+  return $newPlan;
+}
+const planWrapper27 = (plan, _, fieldArgs) => {
+  const $result = plan(),
+    $input = fieldArgs.getRaw(["input", "project"]),
+    $observer = context().get("observer");
+  sideEffect([$result, $input, $observer], async ([result, input, observer]) => {
+    if (!result) return;
+    const {
+        organizationId,
+        name
+      } = input,
+      projectId = result?.id;
+    if (!projectId) return;
+    try {
+      await events.emit({
+        type: "backfeed.project.created",
+        data: {
+          projectId,
+          organizationId,
+          ...eventMeta(observer, "project", name)
+        },
+        organizationId,
+        subject: projectId
+      });
+    } catch (error) {
+      console.error("[Events] Failed to emit project.created:", error);
+    }
+  });
+  return $result;
+};
+function oldPlan26(...planParams) {
+  const smartPlan = (...overrideParams) => {
+      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
+        $prev = oldPlan27.apply(this, args);
+      if (!($prev instanceof ExecutableStep)) {
+        console.error(`Wrapped a plan function at Mutation.createProject, but that function did not return a step!
+${String(oldPlan27)}`);
+        throw Error("Wrapped a plan function, but that function did not return a step!");
+      }
+      args[1].autoApply($prev);
+      return $prev;
+    },
+    [$source, fieldArgs, info] = planParams,
+    $newPlan = planWrapper27(smartPlan, $source, fieldArgs, info);
+  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
+  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
+  return $newPlan;
+}
+const DEFAULT_STATUS_TEMPLATES = [{
+  name: "open",
+  displayName: "Open",
+  color: "#3b82f6",
+  description: "New and awaiting review",
+  sortOrder: 0
+}, {
+  name: "under_review",
+  displayName: "Under Review",
+  color: "#f59e0b",
+  description: "Being evaluated by the team",
+  sortOrder: 1
+}, {
+  name: "planned",
+  displayName: "Planned",
+  color: "#8b5cf6",
+  description: "Scheduled for implementation",
+  sortOrder: 2
+}, {
+  name: "in_progress",
+  displayName: "In Progress",
+  color: "#10b981",
+  description: "Currently being worked on",
+  sortOrder: 3
+}, {
+  name: "completed",
+  displayName: "Completed",
+  color: "#22c55e",
+  description: "Done",
+  sortOrder: 4
+}, {
+  name: "closed",
+  displayName: "Closed",
+  color: "#6b7280",
+  description: "Will not be implemented",
+  sortOrder: 5
+}];
+const planWrapper28 = (plan, _, fieldArgs) => {
+  const $result = plan(),
+    $input = fieldArgs.getRaw(["input", "project"]),
+    $db = context().get("db");
+  sideEffect([$result, $input, $db], async ([result, input, db]) => {
+    if (!result) return;
+    const {
+      organizationId
+    } = input;
+    if (!organizationId) {
+      console.error("[Default Status Templates] Organization ID not found in input");
+      return;
+    }
+    try {
+      const values = DEFAULT_STATUS_TEMPLATES.map(template => ({
+        ...template,
+        organizationId
+      }));
+      await db.insert(statusTemplates).values(values).onConflictDoNothing({
+        target: [statusTemplates.organizationId, statusTemplates.name]
+      });
+    } catch (error) {
+      console.error("[Default Status Templates] Failed to seed templates:", error);
+    }
+  });
+  return $result;
+};
+function oldPlan25(...planParams) {
+  const smartPlan = (...overrideParams) => {
+      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
+        $prev = oldPlan26.apply(this, args);
+      if (!($prev instanceof ExecutableStep)) {
+        console.error(`Wrapped a plan function at Mutation.createProject, but that function did not return a step!
+${String(oldPlan26)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
@@ -6561,17 +6584,14 @@ const planWrapper29 = (plan, $record) => {
   const $db = context().get("db");
   sideEffect([$record, $db], async ([record, db]) => {
     if (!record?.id) return;
-    const post = await db.query.posts.findFirst({
+    const project = await db.query.projects.findFirst({
       where(table, {
         eq
       }) {
         return eq(table.id, record.id);
-      },
-      with: {
-        project: !0
       }
     });
-    if (post?.project) await indexPost(post, post.project.organizationId);
+    if (project) await indexProject(project);
   });
   return plan();
 };
@@ -7228,113 +7248,7 @@ const planWrapper44 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
-const oldPlan47 = (_$root, args) => {
-  const $update = pgUpdateSingle(otherSource_projectPgResource, {
-    id: args.getRaw(['input', "rowId"])
-  });
-  args.apply($update);
-  return object({
-    result: $update
-  });
-};
-const planWrapper45 = (plan, _, fieldArgs) => {
-  const $input = fieldArgs.getRaw(["input", "rowId"]),
-    $patch = fieldArgs.getRaw(["input", "patch"]),
-    $observer = context().get("observer"),
-    $db = context().get("db");
-  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
-    if (!observer) throw Error("Unauthorized");
-    let organizationId;
-    {
-      const project = await db.query.projects.findFirst({
-        where(table, {
-          eq
-        }) {
-          return eq(table.id, input);
-        }
-      });
-      if (!project) throw Error("Project not found");
-      organizationId = project.organizationId;
-      const nextOrganizationId = patch?.organizationId;
-      if (nextOrganizationId !== void 0 && nextOrganizationId !== organizationId) throw Error("Projects cannot be moved to another workspace");
-    }
-    if (!(await checkPermission(observer.identityProviderId, "organization", organizationId, "admin"))) throw Error("Insufficient permissions");
-  });
-  return plan();
-};
-function oldPlan46(...planParams) {
-  const smartPlan = (...overrideParams) => {
-      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan47.apply(this, args);
-      if (!($prev instanceof ExecutableStep)) {
-        console.error(`Wrapped a plan function at Mutation.updateProject, but that function did not return a step!
-${String(oldPlan47)}`);
-        throw Error("Wrapped a plan function, but that function did not return a step!");
-      }
-      args[1].autoApply($prev);
-      return $prev;
-    },
-    [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper45(smartPlan, $source, fieldArgs, info);
-  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
-  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
-  return $newPlan;
-}
-const planWrapper46 = (plan, _, fieldArgs) => {
-  const $result = plan(),
-    $projectId = fieldArgs.getRaw(["input", "rowId"]),
-    $db = context().get("db"),
-    $observer = context().get("observer");
-  sideEffect([$result, $projectId, $db, $observer], async ([result, projectId, db, observer]) => {
-    if (!result) return;
-    const project = await db.query.projects.findFirst({
-      where(table, {
-        eq
-      }) {
-        return eq(table.id, projectId);
-      },
-      columns: {
-        organizationId: !0,
-        name: !0
-      }
-    });
-    if (!project) return;
-    try {
-      await events.emit({
-        type: "backfeed.project.updated",
-        data: {
-          projectId,
-          organizationId: project.organizationId,
-          ...eventMeta(observer, "project", project.name)
-        },
-        organizationId: project.organizationId,
-        subject: projectId
-      });
-    } catch (error) {
-      console.error("[Events] Failed to emit project.updated:", error);
-    }
-  });
-  return $result;
-};
-function oldPlan45(...planParams) {
-  const smartPlan = (...overrideParams) => {
-      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan46.apply(this, args);
-      if (!($prev instanceof ExecutableStep)) {
-        console.error(`Wrapped a plan function at Mutation.updateProject, but that function did not return a step!
-${String(oldPlan46)}`);
-        throw Error("Wrapped a plan function, but that function did not return a step!");
-      }
-      args[1].autoApply($prev);
-      return $prev;
-    },
-    [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper46(smartPlan, $source, fieldArgs, info);
-  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
-  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
-  return $newPlan;
-}
-const oldPlan53 = (_$root, args) => {
+const oldPlan50 = (_$root, args) => {
   const $update = pgUpdateSingle(otherSource_postPgResource, {
     id: args.getRaw(['input', "rowId"])
   });
@@ -7343,7 +7257,7 @@ const oldPlan53 = (_$root, args) => {
     result: $update
   });
 };
-const planWrapper48 = (plan, _, fieldArgs) => {
+const planWrapper45 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "rowId"]),
     $patch = fieldArgs.getRaw(["input", "patch"]),
     $observer = context().get("observer"),
@@ -7377,25 +7291,25 @@ const planWrapper48 = (plan, _, fieldArgs) => {
   });
   return plan();
 };
-function oldPlan52(...planParams) {
+function oldPlan49(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan53.apply(this, args);
+        $prev = oldPlan50.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.updatePost, but that function did not return a step!
-${String(oldPlan53)}`);
+${String(oldPlan50)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
       return $prev;
     },
     [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper48(smartPlan, $source, fieldArgs, info);
+    $newPlan = planWrapper45(smartPlan, $source, fieldArgs, info);
   if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
   if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
   return $newPlan;
 }
-const planWrapper49 = (plan, _, fieldArgs) => {
+const planWrapper46 = (plan, _, fieldArgs) => {
   const $result = plan(),
     $postId = fieldArgs.getRaw(["input", "rowId"]),
     $db = context().get("db"),
@@ -7435,25 +7349,25 @@ const planWrapper49 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
-function oldPlan51(...planParams) {
+function oldPlan48(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan52.apply(this, args);
+        $prev = oldPlan49.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.updatePost, but that function did not return a step!
-${String(oldPlan52)}`);
+${String(oldPlan49)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
       return $prev;
     },
     [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper49(smartPlan, $source, fieldArgs, info);
+    $newPlan = planWrapper46(smartPlan, $source, fieldArgs, info);
   if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
   if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
   return $newPlan;
 }
-const planWrapper50 = (plan, _, fieldArgs) => {
+const planWrapper47 = (plan, _, fieldArgs) => {
   const $result = plan(),
     $postId = fieldArgs.getRaw(["input", "rowId"]),
     $db = context().get("db"),
@@ -7501,25 +7415,25 @@ const planWrapper50 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
-function oldPlan50(...planParams) {
+function oldPlan47(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan51.apply(this, args);
+        $prev = oldPlan48.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.updatePost, but that function did not return a step!
-${String(oldPlan51)}`);
+${String(oldPlan48)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
       return $prev;
     },
     [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper50(smartPlan, $source, fieldArgs, info);
+    $newPlan = planWrapper47(smartPlan, $source, fieldArgs, info);
   if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
   if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
   return $newPlan;
 }
-const planWrapper51 = (plan, _, fieldArgs) => {
+const planWrapper48 = (plan, _, fieldArgs) => {
   const $result = plan(),
     $postId = fieldArgs.getRaw(["input", "rowId"]),
     $db = context().get("db");
@@ -7546,25 +7460,25 @@ const planWrapper51 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
-function oldPlan49(...planParams) {
+function oldPlan46(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan50.apply(this, args);
+        $prev = oldPlan47.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.updatePost, but that function did not return a step!
-${String(oldPlan50)}`);
+${String(oldPlan47)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
       return $prev;
     },
     [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper51(smartPlan, $source, fieldArgs, info);
+    $newPlan = planWrapper48(smartPlan, $source, fieldArgs, info);
   if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
   if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
   return $newPlan;
 }
-const planWrapper52 = (plan, _, fieldArgs) => {
+const planWrapper49 = (plan, _, fieldArgs) => {
   const $result = plan(),
     $postId = fieldArgs.getRaw(["input", "rowId"]),
     $patch = fieldArgs.getRaw(["input", "patch"]),
@@ -7584,13 +7498,119 @@ const planWrapper52 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
-function oldPlan48(...planParams) {
+function oldPlan45(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan49.apply(this, args);
+        $prev = oldPlan46.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.updatePost, but that function did not return a step!
-${String(oldPlan49)}`);
+${String(oldPlan46)}`);
+        throw Error("Wrapped a plan function, but that function did not return a step!");
+      }
+      args[1].autoApply($prev);
+      return $prev;
+    },
+    [$source, fieldArgs, info] = planParams,
+    $newPlan = planWrapper49(smartPlan, $source, fieldArgs, info);
+  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
+  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
+  return $newPlan;
+}
+const oldPlan53 = (_$root, args) => {
+  const $update = pgUpdateSingle(otherSource_projectPgResource, {
+    id: args.getRaw(['input', "rowId"])
+  });
+  args.apply($update);
+  return object({
+    result: $update
+  });
+};
+const planWrapper51 = (plan, _, fieldArgs) => {
+  const $input = fieldArgs.getRaw(["input", "rowId"]),
+    $patch = fieldArgs.getRaw(["input", "patch"]),
+    $observer = context().get("observer"),
+    $db = context().get("db");
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
+    if (!observer) throw Error("Unauthorized");
+    let organizationId;
+    {
+      const project = await db.query.projects.findFirst({
+        where(table, {
+          eq
+        }) {
+          return eq(table.id, input);
+        }
+      });
+      if (!project) throw Error("Project not found");
+      organizationId = project.organizationId;
+      const nextOrganizationId = patch?.organizationId;
+      if (nextOrganizationId !== void 0 && nextOrganizationId !== organizationId) throw Error("Projects cannot be moved to another workspace");
+    }
+    if (!(await checkPermission(observer.identityProviderId, "organization", organizationId, "admin"))) throw Error("Insufficient permissions");
+  });
+  return plan();
+};
+function oldPlan52(...planParams) {
+  const smartPlan = (...overrideParams) => {
+      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
+        $prev = oldPlan53.apply(this, args);
+      if (!($prev instanceof ExecutableStep)) {
+        console.error(`Wrapped a plan function at Mutation.updateProject, but that function did not return a step!
+${String(oldPlan53)}`);
+        throw Error("Wrapped a plan function, but that function did not return a step!");
+      }
+      args[1].autoApply($prev);
+      return $prev;
+    },
+    [$source, fieldArgs, info] = planParams,
+    $newPlan = planWrapper51(smartPlan, $source, fieldArgs, info);
+  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
+  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
+  return $newPlan;
+}
+const planWrapper52 = (plan, _, fieldArgs) => {
+  const $result = plan(),
+    $projectId = fieldArgs.getRaw(["input", "rowId"]),
+    $db = context().get("db"),
+    $observer = context().get("observer");
+  sideEffect([$result, $projectId, $db, $observer], async ([result, projectId, db, observer]) => {
+    if (!result) return;
+    const project = await db.query.projects.findFirst({
+      where(table, {
+        eq
+      }) {
+        return eq(table.id, projectId);
+      },
+      columns: {
+        organizationId: !0,
+        name: !0
+      }
+    });
+    if (!project) return;
+    try {
+      await events.emit({
+        type: "backfeed.project.updated",
+        data: {
+          projectId,
+          organizationId: project.organizationId,
+          ...eventMeta(observer, "project", project.name)
+        },
+        organizationId: project.organizationId,
+        subject: projectId
+      });
+    } catch (error) {
+      console.error("[Events] Failed to emit project.updated:", error);
+    }
+  });
+  return $result;
+};
+function oldPlan51(...planParams) {
+  const smartPlan = (...overrideParams) => {
+      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
+        $prev = oldPlan52.apply(this, args);
+      if (!($prev instanceof ExecutableStep)) {
+        console.error(`Wrapped a plan function at Mutation.updateProject, but that function did not return a step!
+${String(oldPlan52)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
@@ -8216,160 +8236,6 @@ const planWrapper69 = (plan, _, fieldArgs) => {
   return $result;
 };
 const oldPlan73 = (_$root, args) => {
-  const $delete = pgDeleteSingle(otherSource_projectPgResource, {
-    id: args.getRaw(['input', "rowId"])
-  });
-  args.apply($delete);
-  return object({
-    result: $delete
-  });
-};
-const planWrapper70 = (plan, _, fieldArgs) => {
-  const $input = fieldArgs.getRaw(["input", "rowId"]),
-    $patch = constant(null),
-    $observer = context().get("observer"),
-    $db = context().get("db");
-  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
-    if (!observer) throw Error("Unauthorized");
-    let organizationId;
-    {
-      const project = await db.query.projects.findFirst({
-        where(table, {
-          eq
-        }) {
-          return eq(table.id, input);
-        }
-      });
-      if (!project) throw Error("Project not found");
-      organizationId = project.organizationId;
-      const nextOrganizationId = patch?.organizationId;
-    }
-    if (!(await checkPermission(observer.identityProviderId, "organization", organizationId, "admin"))) throw Error("Insufficient permissions");
-  });
-  return plan();
-};
-function oldPlan72(...planParams) {
-  const smartPlan = (...overrideParams) => {
-      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan73.apply(this, args);
-      if (!($prev instanceof ExecutableStep)) {
-        console.error(`Wrapped a plan function at Mutation.deleteProject, but that function did not return a step!
-${String(oldPlan73)}`);
-        throw Error("Wrapped a plan function, but that function did not return a step!");
-      }
-      args[1].autoApply($prev);
-      return $prev;
-    },
-    [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper70(smartPlan, $source, fieldArgs, info);
-  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
-  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
-  return $newPlan;
-}
-const planWrapper71 = (plan, _, fieldArgs) => {
-  const $projectId = fieldArgs.getRaw(["input", "rowId"]),
-    $db = context().get("db"),
-    $organizationId = sideEffect([$projectId, $db], async ([projectId, db]) => {
-      if (!isAuthzEnabled()) return null;
-      return (await db.query.projects.findFirst({
-        where(table, {
-          eq
-        }) {
-          return eq(table.id, projectId);
-        },
-        columns: {
-          organizationId: !0
-        }
-      }))?.organizationId ?? null;
-    }),
-    $result = plan();
-  sideEffect([$result, $projectId, $organizationId], async ([result, projectId, organizationId]) => {
-    if (!result || !organizationId) return;
-    await deleteTuples([projectWorkspaceTuple(projectId, organizationId)]);
-  });
-  return $result;
-};
-function oldPlan71(...planParams) {
-  const smartPlan = (...overrideParams) => {
-      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan72.apply(this, args);
-      if (!($prev instanceof ExecutableStep)) {
-        console.error(`Wrapped a plan function at Mutation.deleteProject, but that function did not return a step!
-${String(oldPlan72)}`);
-        throw Error("Wrapped a plan function, but that function did not return a step!");
-      }
-      args[1].autoApply($prev);
-      return $prev;
-    },
-    [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper71(smartPlan, $source, fieldArgs, info);
-  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
-  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
-  return $newPlan;
-}
-const planWrapper72 = (plan, _, fieldArgs) => {
-  const $result = plan(),
-    $projectId = fieldArgs.getRaw(["input", "rowId"]),
-    $db = context().get("db"),
-    $observer = context().get("observer");
-  sideEffect([$result, $projectId, $db, $observer], async ([result, projectId, db, observer]) => {
-    if (!result) return;
-    const project = await db.query.projects.findFirst({
-      where(table, {
-        eq
-      }) {
-        return eq(table.id, projectId);
-      },
-      columns: {
-        organizationId: !0,
-        name: !0
-      }
-    });
-    if (!project) return;
-    try {
-      await events.emit({
-        type: "backfeed.project.deleted",
-        data: {
-          projectId,
-          organizationId: project.organizationId,
-          ...eventMeta(observer, "project", project.name)
-        },
-        organizationId: project.organizationId,
-        subject: projectId
-      });
-    } catch (error) {
-      console.error("[Events] Failed to emit project.deleted:", error);
-    }
-  });
-  return $result;
-};
-function oldPlan70(...planParams) {
-  const smartPlan = (...overrideParams) => {
-      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan71.apply(this, args);
-      if (!($prev instanceof ExecutableStep)) {
-        console.error(`Wrapped a plan function at Mutation.deleteProject, but that function did not return a step!
-${String(oldPlan71)}`);
-        throw Error("Wrapped a plan function, but that function did not return a step!");
-      }
-      args[1].autoApply($prev);
-      return $prev;
-    },
-    [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper72(smartPlan, $source, fieldArgs, info);
-  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
-  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
-  return $newPlan;
-}
-const planWrapper73 = (plan, _, fieldArgs) => {
-  if (!false) return plan();
-  const $input = fieldArgs.getRaw(["input", "rowId"]);
-  sideEffect([$input], async ([projectId]) => {
-    if (projectId) await deleteProjectFromIndex(projectId);
-  });
-  return plan();
-};
-const oldPlan77 = (_$root, args) => {
   const $delete = pgDeleteSingle(otherSource_postPgResource, {
     id: args.getRaw(['input', "rowId"])
   });
@@ -8378,7 +8244,7 @@ const oldPlan77 = (_$root, args) => {
     result: $delete
   });
 };
-const planWrapper74 = (plan, _, fieldArgs) => {
+const planWrapper70 = (plan, _, fieldArgs) => {
   const $input = fieldArgs.getRaw(["input", "rowId"]),
     $patch = $input,
     $observer = context().get("observer"),
@@ -8412,25 +8278,25 @@ const planWrapper74 = (plan, _, fieldArgs) => {
   });
   return plan();
 };
-function oldPlan76(...planParams) {
+function oldPlan72(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan77.apply(this, args);
+        $prev = oldPlan73.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.deletePost, but that function did not return a step!
-${String(oldPlan77)}`);
+${String(oldPlan73)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
       return $prev;
     },
     [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper74(smartPlan, $source, fieldArgs, info);
+    $newPlan = planWrapper70(smartPlan, $source, fieldArgs, info);
   if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
   if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
   return $newPlan;
 }
-const planWrapper75 = (plan, _, fieldArgs) => {
+const planWrapper71 = (plan, _, fieldArgs) => {
   const $result = plan(),
     $postId = fieldArgs.getRaw(["input", "rowId"]),
     $db = context().get("db"),
@@ -8470,25 +8336,25 @@ const planWrapper75 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
-function oldPlan75(...planParams) {
+function oldPlan71(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-        $prev = oldPlan76.apply(this, args);
+        $prev = oldPlan72.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
         console.error(`Wrapped a plan function at Mutation.deletePost, but that function did not return a step!
-${String(oldPlan76)}`);
+${String(oldPlan72)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
       args[1].autoApply($prev);
       return $prev;
     },
     [$source, fieldArgs, info] = planParams,
-    $newPlan = planWrapper75(smartPlan, $source, fieldArgs, info);
+    $newPlan = planWrapper71(smartPlan, $source, fieldArgs, info);
   if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
   if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
   return $newPlan;
 }
-const planWrapper76 = (plan, _, fieldArgs) => {
+const planWrapper72 = (plan, _, fieldArgs) => {
   const $rowId = fieldArgs.getRaw(["input", "rowId"]),
     $db = context().get("db"),
     $keys = sideEffect([$rowId, $db], async ([postId, db]) => {
@@ -8509,12 +8375,166 @@ const planWrapper76 = (plan, _, fieldArgs) => {
   });
   return $result;
 };
+function oldPlan70(...planParams) {
+  const smartPlan = (...overrideParams) => {
+      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
+        $prev = oldPlan71.apply(this, args);
+      if (!($prev instanceof ExecutableStep)) {
+        console.error(`Wrapped a plan function at Mutation.deletePost, but that function did not return a step!
+${String(oldPlan71)}`);
+        throw Error("Wrapped a plan function, but that function did not return a step!");
+      }
+      args[1].autoApply($prev);
+      return $prev;
+    },
+    [$source, fieldArgs, info] = planParams,
+    $newPlan = planWrapper72(smartPlan, $source, fieldArgs, info);
+  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
+  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
+  return $newPlan;
+}
+const planWrapper73 = (plan, _, fieldArgs) => {
+  if (!false) return plan();
+  const $input = fieldArgs.getRaw(["input", "rowId"]);
+  sideEffect([$input], async ([postId]) => {
+    if (postId) await deletePostFromIndex(postId);
+  });
+  return plan();
+};
+const oldPlan77 = (_$root, args) => {
+  const $delete = pgDeleteSingle(otherSource_projectPgResource, {
+    id: args.getRaw(['input', "rowId"])
+  });
+  args.apply($delete);
+  return object({
+    result: $delete
+  });
+};
+const planWrapper74 = (plan, _, fieldArgs) => {
+  const $input = fieldArgs.getRaw(["input", "rowId"]),
+    $patch = constant(null),
+    $observer = context().get("observer"),
+    $db = context().get("db");
+  sideEffect([$input, $patch, $observer, $db], async ([input, patch, observer, db]) => {
+    if (!observer) throw Error("Unauthorized");
+    let organizationId;
+    {
+      const project = await db.query.projects.findFirst({
+        where(table, {
+          eq
+        }) {
+          return eq(table.id, input);
+        }
+      });
+      if (!project) throw Error("Project not found");
+      organizationId = project.organizationId;
+      const nextOrganizationId = patch?.organizationId;
+    }
+    if (!(await checkPermission(observer.identityProviderId, "organization", organizationId, "admin"))) throw Error("Insufficient permissions");
+  });
+  return plan();
+};
+function oldPlan76(...planParams) {
+  const smartPlan = (...overrideParams) => {
+      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
+        $prev = oldPlan77.apply(this, args);
+      if (!($prev instanceof ExecutableStep)) {
+        console.error(`Wrapped a plan function at Mutation.deleteProject, but that function did not return a step!
+${String(oldPlan77)}`);
+        throw Error("Wrapped a plan function, but that function did not return a step!");
+      }
+      args[1].autoApply($prev);
+      return $prev;
+    },
+    [$source, fieldArgs, info] = planParams,
+    $newPlan = planWrapper74(smartPlan, $source, fieldArgs, info);
+  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
+  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
+  return $newPlan;
+}
+const planWrapper75 = (plan, _, fieldArgs) => {
+  const $projectId = fieldArgs.getRaw(["input", "rowId"]),
+    $db = context().get("db"),
+    $organizationId = sideEffect([$projectId, $db], async ([projectId, db]) => {
+      if (!isAuthzEnabled()) return null;
+      return (await db.query.projects.findFirst({
+        where(table, {
+          eq
+        }) {
+          return eq(table.id, projectId);
+        },
+        columns: {
+          organizationId: !0
+        }
+      }))?.organizationId ?? null;
+    }),
+    $result = plan();
+  sideEffect([$result, $projectId, $organizationId], async ([result, projectId, organizationId]) => {
+    if (!result || !organizationId) return;
+    await deleteTuples([projectWorkspaceTuple(projectId, organizationId)]);
+  });
+  return $result;
+};
+function oldPlan75(...planParams) {
+  const smartPlan = (...overrideParams) => {
+      const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
+        $prev = oldPlan76.apply(this, args);
+      if (!($prev instanceof ExecutableStep)) {
+        console.error(`Wrapped a plan function at Mutation.deleteProject, but that function did not return a step!
+${String(oldPlan76)}`);
+        throw Error("Wrapped a plan function, but that function did not return a step!");
+      }
+      args[1].autoApply($prev);
+      return $prev;
+    },
+    [$source, fieldArgs, info] = planParams,
+    $newPlan = planWrapper75(smartPlan, $source, fieldArgs, info);
+  if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
+  if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
+  return $newPlan;
+}
+const planWrapper76 = (plan, _, fieldArgs) => {
+  const $result = plan(),
+    $projectId = fieldArgs.getRaw(["input", "rowId"]),
+    $db = context().get("db"),
+    $observer = context().get("observer");
+  sideEffect([$result, $projectId, $db, $observer], async ([result, projectId, db, observer]) => {
+    if (!result) return;
+    const project = await db.query.projects.findFirst({
+      where(table, {
+        eq
+      }) {
+        return eq(table.id, projectId);
+      },
+      columns: {
+        organizationId: !0,
+        name: !0
+      }
+    });
+    if (!project) return;
+    try {
+      await events.emit({
+        type: "backfeed.project.deleted",
+        data: {
+          projectId,
+          organizationId: project.organizationId,
+          ...eventMeta(observer, "project", project.name)
+        },
+        organizationId: project.organizationId,
+        subject: projectId
+      });
+    } catch (error) {
+      console.error("[Events] Failed to emit project.deleted:", error);
+    }
+  });
+  return $result;
+};
 function oldPlan74(...planParams) {
   const smartPlan = (...overrideParams) => {
       const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
         $prev = oldPlan75.apply(this, args);
       if (!($prev instanceof ExecutableStep)) {
-        console.error(`Wrapped a plan function at Mutation.deletePost, but that function did not return a step!
+        console.error(`Wrapped a plan function at Mutation.deleteProject, but that function did not return a step!
 ${String(oldPlan75)}`);
         throw Error("Wrapped a plan function, but that function did not return a step!");
       }
@@ -8530,8 +8550,8 @@ ${String(oldPlan75)}`);
 const planWrapper77 = (plan, _, fieldArgs) => {
   if (!false) return plan();
   const $input = fieldArgs.getRaw(["input", "rowId"]);
-  sideEffect([$input], async ([postId]) => {
-    if (postId) await deletePostFromIndex(postId);
+  sideEffect([$input], async ([projectId]) => {
+    if (projectId) await deleteProjectFromIndex(projectId);
   });
   return plan();
 };
@@ -9011,6 +9031,7 @@ type Project {
   inboundEmailKey: String
   showRoadmap: Boolean!
   showChangelog: Boolean!
+  intakeKey: String
 
   """Reads and enables pagination through a set of \`Post\`."""
   posts(
@@ -16534,6 +16555,9 @@ type ProjectDistinctCountAggregates {
 
   """Distinct count of showChangelog across the matching connection"""
   showChangelog: BigInt
+
+  """Distinct count of intakeKey across the matching connection"""
+  intakeKey: BigInt
 }
 
 type ProjectMinAggregates {
@@ -17341,58 +17365,6 @@ input StatusTemplateInput {
   showOnBoard: Boolean
 }
 
-"""The output of our create \`Project\` mutation."""
-type CreateProjectPayload {
-  """
-  The exact same \`clientMutationId\` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The \`Project\` that was created by this mutation."""
-  project: Project
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-
-  """An edge for our \`Project\`. May be used by Relay 1."""
-  projectEdge(
-    """The method to use when ordering \`Project\`."""
-    orderBy: [ProjectOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): ProjectEdge
-}
-
-"""All input for the create \`Project\` mutation."""
-input CreateProjectInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-
-  """The \`Project\` to be created by this mutation."""
-  project: ProjectInput!
-}
-
-"""An input for mutations affecting \`Project\`"""
-input ProjectInput {
-  rowId: UUID
-  name: String!
-  image: String
-  slug: String!
-  description: String
-  organizationId: UUID!
-  createdAt: Datetime
-  updatedAt: Datetime
-  nextPostNumber: Int
-  prefix: String
-  isPublic: Boolean
-  showRoadmap: Boolean
-  showChangelog: Boolean
-}
-
 """The output of our create \`Post\` mutation."""
 type CreatePostPayload {
   """
@@ -17443,6 +17415,58 @@ input PostInput {
   sentiment: String
   aiTags: JSON
   shippedAt: Datetime
+}
+
+"""The output of our create \`Project\` mutation."""
+type CreateProjectPayload {
+  """
+  The exact same \`clientMutationId\` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The \`Project\` that was created by this mutation."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """An edge for our \`Project\`. May be used by Relay 1."""
+  projectEdge(
+    """The method to use when ordering \`Project\`."""
+    orderBy: [ProjectOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): ProjectEdge
+}
+
+"""All input for the create \`Project\` mutation."""
+input CreateProjectInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+
+  """The \`Project\` to be created by this mutation."""
+  project: ProjectInput!
+}
+
+"""An input for mutations affecting \`Project\`"""
+input ProjectInput {
+  rowId: UUID
+  name: String!
+  image: String
+  slug: String!
+  description: String
+  organizationId: UUID!
+  createdAt: Datetime
+  updatedAt: Datetime
+  nextPostNumber: Int
+  prefix: String
+  isPublic: Boolean
+  showRoadmap: Boolean
+  showChangelog: Boolean
 }
 
 """The output of our update \`Reaction\` mutation."""
@@ -17887,6 +17911,59 @@ input StatusTemplatePatch {
   showOnBoard: Boolean
 }
 
+"""The output of our update \`Post\` mutation."""
+type UpdatePostPayload {
+  """
+  The exact same \`clientMutationId\` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The \`Post\` that was updated by this mutation."""
+  post: Post
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """An edge for our \`Post\`. May be used by Relay 1."""
+  postEdge(
+    """The method to use when ordering \`Post\`."""
+    orderBy: [PostOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): PostEdge
+}
+
+"""All input for the \`updatePost\` mutation."""
+input UpdatePostInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  rowId: UUID!
+
+  """
+  An object where the defined keys will be set on the \`Post\` being updated.
+  """
+  patch: PostPatch!
+}
+
+"""Represents an update to a \`Post\`. Fields that are set will be updated."""
+input PostPatch {
+  rowId: UUID
+  title: String
+  description: String
+  statusTemplateId: UUID
+  statusUpdatedAt: Datetime
+  createdAt: Datetime
+  updatedAt: Datetime
+  source: String
+  sentiment: String
+  aiTags: JSON
+  shippedAt: Datetime
+}
+
 """The output of our update \`Project\` mutation."""
 type UpdateProjectPayload {
   """
@@ -17942,59 +18019,6 @@ input ProjectPatch {
   isPublic: Boolean
   showRoadmap: Boolean
   showChangelog: Boolean
-}
-
-"""The output of our update \`Post\` mutation."""
-type UpdatePostPayload {
-  """
-  The exact same \`clientMutationId\` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The \`Post\` that was updated by this mutation."""
-  post: Post
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-
-  """An edge for our \`Post\`. May be used by Relay 1."""
-  postEdge(
-    """The method to use when ordering \`Post\`."""
-    orderBy: [PostOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): PostEdge
-}
-
-"""All input for the \`updatePost\` mutation."""
-input UpdatePostInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  rowId: UUID!
-
-  """
-  An object where the defined keys will be set on the \`Post\` being updated.
-  """
-  patch: PostPatch!
-}
-
-"""Represents an update to a \`Post\`. Fields that are set will be updated."""
-input PostPatch {
-  rowId: UUID
-  title: String
-  description: String
-  statusTemplateId: UUID
-  statusUpdatedAt: Datetime
-  createdAt: Datetime
-  updatedAt: Datetime
-  source: String
-  sentiment: String
-  aiTags: JSON
-  shippedAt: Datetime
 }
 
 """The output of our delete \`PostTag\` mutation."""
@@ -18327,39 +18351,6 @@ input DeleteStatusTemplateInput {
   rowId: UUID!
 }
 
-"""The output of our delete \`Project\` mutation."""
-type DeleteProjectPayload {
-  """
-  The exact same \`clientMutationId\` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """The \`Project\` that was deleted by this mutation."""
-  project: Project
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-
-  """An edge for our \`Project\`. May be used by Relay 1."""
-  projectEdge(
-    """The method to use when ordering \`Project\`."""
-    orderBy: [ProjectOrderBy!]! = [PRIMARY_KEY_ASC]
-  ): ProjectEdge
-}
-
-"""All input for the \`deleteProject\` mutation."""
-input DeleteProjectInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  rowId: UUID!
-}
-
 """The output of our delete \`Post\` mutation."""
 type DeletePostPayload {
   """
@@ -18385,6 +18376,39 @@ type DeletePostPayload {
 
 """All input for the \`deletePost\` mutation."""
 input DeletePostInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  rowId: UUID!
+}
+
+"""The output of our delete \`Project\` mutation."""
+type DeleteProjectPayload {
+  """
+  The exact same \`clientMutationId\` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """The \`Project\` that was deleted by this mutation."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """An edge for our \`Project\`. May be used by Relay 1."""
+  projectEdge(
+    """The method to use when ordering \`Project\`."""
+    orderBy: [ProjectOrderBy!]! = [PRIMARY_KEY_ASC]
+  ): ProjectEdge
+}
+
+"""All input for the \`deleteProject\` mutation."""
+input DeleteProjectInput {
   """
   An arbitrary string value with no semantic meaning. Will be included in the
   payload verbatim. May be used to track mutations by the client.
@@ -18422,6 +18446,9 @@ type IngestSignalPayload {
 input PromoteSignalToPostInput {
   signalId: UUID!
   title: String
+
+  """Text for the post. Defaults to what the person wrote."""
+  description: String
 }
 
 type PromoteSignalToPostPayload {
@@ -18430,6 +18457,9 @@ type PromoteSignalToPostPayload {
   description: String
   source: String
   projectId: UUID!
+
+  """Whether the feedback joined an existing post instead of creating one."""
+  merged: Boolean!
 }
 
 type SimilarPostStatus {
@@ -18603,17 +18633,17 @@ type Query implements Node {
   """Get a single \`Signal\`."""
   signal(rowId: UUID!): Signal
 
-  """Get a single \`Project\`."""
-  project(rowId: UUID!): Project
-
-  """Get a single \`Project\`."""
-  projectBySlugAndOrganizationId(slug: String!, organizationId: UUID!): Project
-
   """Get a single \`Post\`."""
   post(rowId: UUID!): Post
 
   """Get a single \`Post\`."""
   postByProjectIdAndNumber(projectId: UUID!, number: Int!): Post
+
+  """Get a single \`Project\`."""
+  project(rowId: UUID!): Project
+
+  """Get a single \`Project\`."""
+  projectBySlugAndOrganizationId(slug: String!, organizationId: UUID!): Project
 
   """Reads and enables pagination through a set of \`PostTag\`."""
   postTags(
@@ -19091,40 +19121,6 @@ type Query implements Node {
     orderBy: [SignalOrderBy!] = [PRIMARY_KEY_ASC]
   ): SignalConnection
 
-  """Reads and enables pagination through a set of \`Project\`."""
-  projects(
-    """Only read the first \`n\` values of the set."""
-    first: Int
-
-    """Only read the last \`n\` values of the set."""
-    last: Int
-
-    """
-    Skip the first \`n\` values from our \`after\` cursor, an alternative to cursor
-    based pagination. May not be used with \`last\`.
-    """
-    offset: Int
-
-    """Read all values in the set before (above) this cursor."""
-    before: Cursor
-
-    """Read all values in the set after (below) this cursor."""
-    after: Cursor
-
-    """
-    A condition to be used in determining which values should be returned by the collection.
-    """
-    condition: ProjectCondition
-
-    """
-    A filter to be used in determining which values should be returned by the collection.
-    """
-    filter: ProjectFilter
-
-    """The method to use when ordering \`Project\`."""
-    orderBy: [ProjectOrderBy!] = [PRIMARY_KEY_ASC]
-  ): ProjectConnection
-
   """Reads and enables pagination through a set of \`Post\`."""
   posts(
     """Only read the first \`n\` values of the set."""
@@ -19158,6 +19154,40 @@ type Query implements Node {
     """The method to use when ordering \`Post\`."""
     orderBy: [PostOrderBy!] = [PRIMARY_KEY_ASC]
   ): PostConnection
+
+  """Reads and enables pagination through a set of \`Project\`."""
+  projects(
+    """Only read the first \`n\` values of the set."""
+    first: Int
+
+    """Only read the last \`n\` values of the set."""
+    last: Int
+
+    """
+    Skip the first \`n\` values from our \`after\` cursor, an alternative to cursor
+    based pagination. May not be used with \`last\`.
+    """
+    offset: Int
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: ProjectCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: ProjectFilter
+
+    """The method to use when ordering \`Project\`."""
+    orderBy: [ProjectOrderBy!] = [PRIMARY_KEY_ASC]
+  ): ProjectConnection
 
   """
   Returns the currently authenticated user (observer).
@@ -19264,14 +19294,6 @@ type Mutation {
     input: CreateStatusTemplateInput!
   ): CreateStatusTemplatePayload
 
-  """Creates a single \`Project\`."""
-  createProject(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: CreateProjectInput!
-  ): CreateProjectPayload
-
   """Creates a single \`Post\`."""
   createPost(
     """
@@ -19279,6 +19301,14 @@ type Mutation {
     """
     input: CreatePostInput!
   ): CreatePostPayload
+
+  """Creates a single \`Project\`."""
+  createProject(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateProjectInput!
+  ): CreateProjectPayload
 
   """Updates a single \`Reaction\` using a unique key and a patch."""
   updateReaction(
@@ -19352,14 +19382,6 @@ type Mutation {
     input: UpdateStatusTemplateInput!
   ): UpdateStatusTemplatePayload
 
-  """Updates a single \`Project\` using a unique key and a patch."""
-  updateProject(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: UpdateProjectInput!
-  ): UpdateProjectPayload
-
   """Updates a single \`Post\` using a unique key and a patch."""
   updatePost(
     """
@@ -19367,6 +19389,14 @@ type Mutation {
     """
     input: UpdatePostInput!
   ): UpdatePostPayload
+
+  """Updates a single \`Project\` using a unique key and a patch."""
+  updateProject(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UpdateProjectInput!
+  ): UpdateProjectPayload
 
   """Deletes a single \`PostTag\` using a unique key."""
   deletePostTag(
@@ -19448,6 +19478,14 @@ type Mutation {
     input: DeleteStatusTemplateInput!
   ): DeleteStatusTemplatePayload
 
+  """Deletes a single \`Post\` using a unique key."""
+  deletePost(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeletePostInput!
+  ): DeletePostPayload
+
   """Deletes a single \`Project\` using a unique key."""
   deleteProject(
     """
@@ -19456,13 +19494,24 @@ type Mutation {
     input: DeleteProjectInput!
   ): DeleteProjectPayload
 
-  """Deletes a single \`Post\` using a unique key."""
-  deletePost(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: DeletePostInput!
-  ): DeletePostPayload
+  """
+  Turn on feedback intake for a project, or replace its key. Returns the new
+  key; the old one stops working.
+  """
+  rotateIntakeKey(projectId: UUID!): String!
+
+  """Turn off feedback intake for a project."""
+  removeIntakeKey(projectId: UUID!): Boolean!
+
+  """
+  Take pending feedback out of the inbox. False when it is no longer pending.
+  """
+  dismissSignal(signalId: UUID!): Boolean!
+
+  """
+  Put dismissed feedback back in the inbox. False when it is not dismissed.
+  """
+  restoreSignal(signalId: UUID!): Boolean!
   ingestSignal(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -20176,17 +20225,17 @@ ${String(oldPlan5)}`);
         plan(...planParams) {
           const smartPlan = (...overrideParams) => {
               const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-                $prev = oldPlan24.apply(this, args);
+                $prev = oldPlan19.apply(this, args);
               if (!($prev instanceof ExecutableStep)) {
                 console.error(`Wrapped a plan function at Mutation.createPost, but that function did not return a step!
-${String(oldPlan24)}`);
+${String(oldPlan19)}`);
                 throw Error("Wrapped a plan function, but that function did not return a step!");
               }
               args[1].autoApply($prev);
               return $prev;
             },
             [$source, fieldArgs, info] = planParams,
-            $newPlan = planWrapper29(smartPlan, $source, fieldArgs, info);
+            $newPlan = planWrapper24(smartPlan, $source, fieldArgs, info);
           if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
           if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
           return $newPlan;
@@ -20222,17 +20271,17 @@ ${String(oldPlan)}`);
         plan(...planParams) {
           const smartPlan = (...overrideParams) => {
               const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-                $prev = oldPlan19.apply(this, args);
+                $prev = oldPlan25.apply(this, args);
               if (!($prev instanceof ExecutableStep)) {
                 console.error(`Wrapped a plan function at Mutation.createProject, but that function did not return a step!
-${String(oldPlan19)}`);
+${String(oldPlan25)}`);
                 throw Error("Wrapped a plan function, but that function did not return a step!");
               }
               args[1].autoApply($prev);
               return $prev;
             },
             [$source, fieldArgs, info] = planParams,
-            $newPlan = planWrapper23(smartPlan, $source, fieldArgs, info);
+            $newPlan = planWrapper29(smartPlan, $source, fieldArgs, info);
           if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
           if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
           return $newPlan;
@@ -20452,17 +20501,17 @@ ${String(oldPlan57)}`);
         plan(...planParams) {
           const smartPlan = (...overrideParams) => {
               const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-                $prev = oldPlan74.apply(this, args);
+                $prev = oldPlan70.apply(this, args);
               if (!($prev instanceof ExecutableStep)) {
                 console.error(`Wrapped a plan function at Mutation.deletePost, but that function did not return a step!
-${String(oldPlan74)}`);
+${String(oldPlan70)}`);
                 throw Error("Wrapped a plan function, but that function did not return a step!");
               }
               args[1].autoApply($prev);
               return $prev;
             },
             [$source, fieldArgs, info] = planParams,
-            $newPlan = planWrapper77(smartPlan, $source, fieldArgs, info);
+            $newPlan = planWrapper73(smartPlan, $source, fieldArgs, info);
           if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
           if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
           return $newPlan;
@@ -20516,17 +20565,17 @@ ${String(oldPlan54)}`);
         plan(...planParams) {
           const smartPlan = (...overrideParams) => {
               const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-                $prev = oldPlan70.apply(this, args);
+                $prev = oldPlan74.apply(this, args);
               if (!($prev instanceof ExecutableStep)) {
                 console.error(`Wrapped a plan function at Mutation.deleteProject, but that function did not return a step!
-${String(oldPlan70)}`);
+${String(oldPlan74)}`);
                 throw Error("Wrapped a plan function, but that function did not return a step!");
               }
               args[1].autoApply($prev);
               return $prev;
             },
             [$source, fieldArgs, info] = planParams,
-            $newPlan = planWrapper73(smartPlan, $source, fieldArgs, info);
+            $newPlan = planWrapper77(smartPlan, $source, fieldArgs, info);
           if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
           if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
           return $newPlan;
@@ -20696,6 +20745,21 @@ ${String(oldPlan64)}`);
           input: applyInputToUpdateOrDelete
         }
       },
+      dismissSignal(_$root, fieldArgs) {
+        const $id = fieldArgs.getRaw("signalId"),
+          $observer = context().get("observer"),
+          $db = context().get("db");
+        return lambda([$id, $observer, $db], async values => {
+          const [id, observer, db] = values;
+          if (!observer) throw new GraphQLError("Unauthorized");
+          const [row] = await db.select({
+            organizationId: signals.organizationId
+          }).from(signals).where(eq(signals.id, id));
+          if (!row) throw new GraphQLError("Not found");
+          if (!(await checkPermission(observer.identityProviderId, "organization", row.organizationId, "admin"))) throw new GraphQLError("Insufficient permissions");
+          return (await dismissSignal(db, id)) ?? null;
+        }, !1);
+      },
       ingestSignal(_$root, fieldArgs) {
         const $input = fieldArgs.getRaw("input"),
           $observer = context().get("observer"),
@@ -20764,7 +20828,8 @@ ${String(oldPlan64)}`);
           } = await promoteSignalToPost(db, {
             signalId: input.signalId,
             userId: observer.id,
-            title: input.title
+            title: input.title,
+            description: input.description
           });
           if (!merged) {
             try {
@@ -20782,7 +20847,55 @@ ${String(oldPlan64)}`);
               console.error("[Signal Promote] Failed to emit post.created:", error);
             }
           }
-          return post;
+          return {
+            ...post,
+            merged
+          };
+        }, !1);
+      },
+      removeIntakeKey(_$root, fieldArgs) {
+        const $id = fieldArgs.getRaw("projectId"),
+          $observer = context().get("observer"),
+          $db = context().get("db");
+        return lambda([$id, $observer, $db], async values => {
+          const [id, observer, db] = values;
+          if (!observer) throw new GraphQLError("Unauthorized");
+          const [row] = await db.select({
+            organizationId: projects.organizationId
+          }).from(projects).where(eq(projects.id, id));
+          if (!row) throw new GraphQLError("Not found");
+          if (!(await checkPermission(observer.identityProviderId, "organization", row.organizationId, "admin"))) throw new GraphQLError("Insufficient permissions");
+          return (await removeIntakeKey(db, id)) ?? true;
+        }, !1);
+      },
+      restoreSignal(_$root, fieldArgs) {
+        const $id = fieldArgs.getRaw("signalId"),
+          $observer = context().get("observer"),
+          $db = context().get("db");
+        return lambda([$id, $observer, $db], async values => {
+          const [id, observer, db] = values;
+          if (!observer) throw new GraphQLError("Unauthorized");
+          const [row] = await db.select({
+            organizationId: signals.organizationId
+          }).from(signals).where(eq(signals.id, id));
+          if (!row) throw new GraphQLError("Not found");
+          if (!(await checkPermission(observer.identityProviderId, "organization", row.organizationId, "admin"))) throw new GraphQLError("Insufficient permissions");
+          return (await restoreSignal(db, id)) ?? null;
+        }, !1);
+      },
+      rotateIntakeKey(_$root, fieldArgs) {
+        const $id = fieldArgs.getRaw("projectId"),
+          $observer = context().get("observer"),
+          $db = context().get("db");
+        return lambda([$id, $observer, $db], async values => {
+          const [id, observer, db] = values;
+          if (!observer) throw new GraphQLError("Unauthorized");
+          const [row] = await db.select({
+            organizationId: projects.organizationId
+          }).from(projects).where(eq(projects.id, id));
+          if (!row) throw new GraphQLError("Not found");
+          if (!(await checkPermission(observer.identityProviderId, "organization", row.organizationId, "admin"))) throw new GraphQLError("Insufficient permissions");
+          return (await rotateIntakeKey(db, id)) ?? null;
         }, !1);
       },
       setNotificationPreference(_$root, fieldArgs) {
@@ -20847,17 +20960,17 @@ ${String(oldPlan32)}`);
         plan(...planParams) {
           const smartPlan = (...overrideParams) => {
               const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-                $prev = oldPlan48.apply(this, args);
+                $prev = oldPlan45.apply(this, args);
               if (!($prev instanceof ExecutableStep)) {
                 console.error(`Wrapped a plan function at Mutation.updatePost, but that function did not return a step!
-${String(oldPlan48)}`);
+${String(oldPlan45)}`);
                 throw Error("Wrapped a plan function, but that function did not return a step!");
               }
               args[1].autoApply($prev);
               return $prev;
             },
             [$source, fieldArgs, info] = planParams,
-            $newPlan = planWrapper29(smartPlan, $source, fieldArgs, info);
+            $newPlan = planWrapper24(smartPlan, $source, fieldArgs, info);
           if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
           if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
           return $newPlan;
@@ -20889,17 +21002,17 @@ ${String(oldPlan48)}`);
         plan(...planParams) {
           const smartPlan = (...overrideParams) => {
               const args = [...overrideParams.concat(planParams.slice(overrideParams.length))],
-                $prev = oldPlan45.apply(this, args);
+                $prev = oldPlan51.apply(this, args);
               if (!($prev instanceof ExecutableStep)) {
                 console.error(`Wrapped a plan function at Mutation.updateProject, but that function did not return a step!
-${String(oldPlan45)}`);
+${String(oldPlan51)}`);
                 throw Error("Wrapped a plan function, but that function did not return a step!");
               }
               args[1].autoApply($prev);
               return $prev;
             },
             [$source, fieldArgs, info] = planParams,
-            $newPlan = planWrapper23(smartPlan, $source, fieldArgs, info);
+            $newPlan = planWrapper29(smartPlan, $source, fieldArgs, info);
           if ($newPlan === void 0) throw Error("Your plan wrapper didn't return anything; it must return a step or null!");
           if ($newPlan !== null && !isStep($newPlan)) throw Error(`Your plan wrapper returned something other than a step... It must return a step (or null). (Returned: ${inspect($newPlan)})`);
           return $newPlan;
@@ -22107,6 +22220,9 @@ ${String(oldPlan40)}`);
       inboundEmailKey($project) {
         return lambda([$project.get("organization_id"), $project.get("inbound_email_key"), context().get("observer"), context().get("organizations")], ([organizationId, key, observer, organizations]) => valueForWorkspace(organizationId, key, observer, organizations), !0);
       },
+      intakeKey($project) {
+        return lambda([$project.get("organization_id"), $project.get("intake_key"), context().get("observer"), context().get("organizations")], ([organizationId, key, observer, organizations]) => valueForWorkspace(organizationId, key, observer, organizations), !0);
+      },
       isPublic($record) {
         return $record.get("is_public");
       },
@@ -22282,6 +22398,9 @@ ${String(oldPlan40)}`);
       },
       inboundEmailKey($pgSelectSingle) {
         return pgAggregatesPlanAggregateAttribute(TYPES.text, "inbound_email_key", TYPES.bigint, pgAggregateSpec_distinctCount, $pgSelectSingle);
+      },
+      intakeKey($pgSelectSingle) {
+        return pgAggregatesPlanAggregateAttribute(TYPES.text, "intake_key", TYPES.bigint, pgAggregateSpec_distinctCount, $pgSelectSingle);
       },
       isPublic($pgSelectSingle) {
         return pgAggregatesPlanAggregateAttribute(TYPES.boolean, "is_public", TYPES.bigint, pgAggregateSpec_distinctCount, $pgSelectSingle);

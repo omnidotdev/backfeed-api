@@ -137,17 +137,19 @@ export const buildIngestedSignal = (input: {
   rawContent: string;
   projectId?: string | null;
   userId?: string | null;
+  /** Kind the sender picked; triaged from the content when absent */
+  type?: SignalType | null;
   sourceMetadata?: unknown;
   embedding?: number[] | null;
 }): InsertSignal => {
-  assertValidSignalInput({ source: input.source });
+  assertValidSignalInput({ source: input.source, type: input.type });
   const { type, sentiment } = heuristicTriage(input.rawContent, {
     isReview: isReviewSource(input.source),
   });
 
   return {
     source: input.source as SignalSource,
-    type,
+    type: input.type ?? type,
     status: DEFAULT_SIGNAL_STATUS,
     organizationId: input.organizationId,
     projectId: input.projectId ?? null,
@@ -186,6 +188,8 @@ export const assertSignalPromotable = (signal: {
  * Derive the post to create when promoting a signal. Without a title override,
  * the first paragraph of the raw content becomes the title and the remainder the
  * description; with an override, the full raw content is kept as the description.
+ * A given description replaces the raw content on the post, so whoever promotes
+ * can leave private details out (an empty one leaves the post without any).
  * The post is attributed to the resolved author (the signal's user when present,
  * otherwise the promoting admin) and carries the signal's source.
  */
@@ -196,14 +200,16 @@ export const buildPostFromSignal = (
     source?: string | null;
     userId?: string | null;
   },
-  opts: { userId: string; title?: string | null },
+  opts: { userId: string; title?: string | null; description?: string | null },
 ): InsertPost => {
   const [firstParagraph, ...rest] = signal.rawContent.split("\n\n");
   const override = opts.title?.trim();
   const title = override || firstParagraph.trim();
-  const description = override
+  const original = override
     ? signal.rawContent
     : rest.join("\n\n").trim() || null;
+  const description =
+    opts.description == null ? original : opts.description.trim() || null;
 
   return {
     projectId: signal.projectId,
