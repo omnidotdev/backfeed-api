@@ -103,6 +103,22 @@ describe.skipIf(!DATABASE_URL)("email ingestion (db integration)", () => {
     expect(second.status).toBe("duplicate");
   });
 
+  test("one email sent to two projects reaches both", async () => {
+    const [other] = await db
+      .insert(projects)
+      .values({ organizationId, name: "Other", slug: `other-${runId}` })
+      .returning();
+
+    for (const key of [inboundKey, other.inboundEmailKey]) {
+      const result = await ingestEmail(db, {
+        recipient: `${key}@${DOMAIN}`,
+        domain: DOMAIN,
+        email: email("<both@example.com>"),
+      });
+      expect(result.status).toBe("ingested");
+    }
+  });
+
   test("reports unroutable for an unknown key", async () => {
     const result = await ingestEmail(db, {
       recipient: `no-such-key@${DOMAIN}`,

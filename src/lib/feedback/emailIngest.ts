@@ -47,6 +47,7 @@ export const ingestEmail = async (
     const dup = await db.execute(sql`
       SELECT 1 FROM ${signals}
       WHERE source_metadata->>'externalId' = ${externalId}
+        AND project_id = ${project.id}
       LIMIT 1
     `);
     if (dup.rows.length > 0) return { status: "duplicate" };

@@ -6,8 +6,9 @@
  * inbound key (`<key>@<INBOUND_EMAIL_DOMAIN>`). Requests are authenticated with an
  * HMAC-SHA256 signature over the raw body, mirroring the IDP webhook.
  *
- * Expected JSON body (provider contract): `{ to, from, subject, text, messageId }`
- * where `to` is the recipient address (string or array).
+ * Expected JSON body (provider contract): `{ to, from, subject, text, messageId,
+ * automatic }` where `to` is the recipient address (string or array) and
+ * `automatic` marks mail sent by software, such as an out-of-office reply.
  */
 
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -45,6 +46,7 @@ interface InboundEmailPayload {
   subject?: string | null;
   text?: string | null;
   messageId?: string | null;
+  automatic?: boolean;
 }
 
 /** Pick the recipient whose domain matches the inbound domain (else the first). */
@@ -82,6 +84,13 @@ const emailWebhook = new Elysia({ prefix: "/webhooks" }).post(
       }
 
       const body = JSON.parse(rawBody) as InboundEmailPayload;
+
+      // An out-of-office reply is nobody's feedback
+      if (body.automatic === true) {
+        set.status = 200;
+        return { received: true, status: "ignored" };
+      }
+
       const recipient = pickRecipient(body.to, INBOUND_EMAIL_DOMAIN);
 
       const result = await ingestEmail(dbPool, {
